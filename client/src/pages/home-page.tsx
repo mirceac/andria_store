@@ -249,7 +249,6 @@ export default function HomePage({ galleryPrefs }: { galleryPrefs: ReturnType<ty
                 items={section.items}
                 tileWidth={tileWidth}
                 onOpen={(item) => openItem(item, section.items)}
-                onHover={(item) => setFeaturedItemId(item.product.id)}
                 onSeeAll={section.categoryId ? () => handleCategorySelect(section.categoryId!) : undefined}
               />
             ))}
@@ -260,7 +259,7 @@ export default function HomePage({ galleryPrefs }: { galleryPrefs: ReturnType<ty
           <div style={{ columnWidth, columnGap: "0.75rem" }}>
             {items.map((item) => (
               <div key={item.product.id} className="mb-3 break-inside-avoid">
-                <GalleryTile item={item} natural onOpen={() => openItem(item, items)} onHover={(hovered) => setFeaturedItemId(hovered.product.id)} />
+                <GalleryTile item={item} natural onOpen={() => openItem(item, items)} />
               </div>
             ))}
           </div>
@@ -273,7 +272,6 @@ export default function HomePage({ galleryPrefs }: { galleryPrefs: ReturnType<ty
                 key={item.product.id}
                 item={item}
                 onOpen={() => openItem(item, items)}
-                onHover={(hovered) => setFeaturedItemId(hovered.product.id)}
               />
             ))}
           </div>
