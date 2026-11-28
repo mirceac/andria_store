@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
-import { Eye, FileImage, FileText, Info } from "lucide-react";
+import { Eye, FileImage, FileText, Info, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { VideoThumbnail } from "@/components/gallery/video-thumbnail";
 import { useGalleryThumbnail } from "@/hooks/use-gallery-thumbnail";
@@ -44,7 +44,7 @@ export function GalleryHero({ item, items, onOpen, onSelect }: GalleryHeroProps)
         />
       )}
       {item.kind === "video" && (
-        <VideoThumbnail key={item.fullUrl} src={item.fullUrl} />
+        <FeaturedVideo key={`${item.product.id}:${item.fullUrl}`} src={item.fullUrl} name={item.product.name} />
       )}
       {item.kind === "pdf" && (
         <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#d6e0dc] via-[#80968e] to-[#354c46] text-white">
@@ -108,6 +108,60 @@ export function GalleryHero({ item, items, onOpen, onSelect }: GalleryHeroProps)
         )}
       </div>
     </section>
+  );
+}
+
+function FeaturedVideo({ src, name }: { src: string; name: string }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const previewSrc = src.includes("#") ? src : `${src}#t=0.1`;
+
+  const play = () => {
+    videoRef.current?.play().catch(() => setPlaying(false));
+  };
+
+  const close = () => {
+    videoRef.current?.pause();
+    setPlaying(false);
+  };
+
+  return (
+    <div className={cn("absolute inset-0 bg-[#273d39]", playing && "z-30 bg-black")}>
+      <video
+        ref={videoRef}
+        src={previewSrc}
+        playsInline
+        controls={playing}
+        preload="metadata"
+        onPlay={() => setPlaying(true)}
+        onError={() => setFailed(true)}
+        className={cn("absolute inset-0 h-full w-full", playing ? "object-contain" : "object-cover")}
+      />
+      {!playing && !failed && (
+        <button
+          type="button"
+          aria-label={`Play ${name}`}
+          title="Play video"
+          onClick={play}
+          className="absolute left-1/2 top-1/2 z-20 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white transition-colors hover:bg-black/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+        >
+          <Play className="ml-1 h-5 w-5 fill-current" />
+        </button>
+      )}
+      {failed && <span className="absolute inset-0 flex items-center justify-center text-sm text-white">Video unavailable</span>}
+      {playing && (
+        <button
+          type="button"
+          aria-label="Close video"
+          title="Close video"
+          onClick={close}
+          className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      )}
+    </div>
   );
 }
 
