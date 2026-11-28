@@ -16,7 +16,6 @@ interface GalleryHeroProps {
 }
 
 export function GalleryHero({ item, items, onOpen, onSelect }: GalleryHeroProps) {
-  const heroRef = useRef<HTMLElement>(null);
   const filmstrip = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -31,12 +30,8 @@ export function GalleryHero({ item, items, onOpen, onSelect }: GalleryHeroProps)
     return strip ? enableHorizontalScroll(strip) : undefined;
   }, [items.length]);
 
-  useEffect(() => {
-    heroRef.current?.querySelector<HTMLVideoElement>("video[data-featured-video]")?.play().catch(() => undefined);
-  }, [item]);
-
   return (
-    <section ref={heroRef} className="relative order-first -mx-3 -mt-3 h-[calc(100svh-var(--header-h,6.5rem))] min-h-[320px] overflow-hidden bg-muted md:order-none md:mx-0 md:mt-0 md:h-[46vh] md:max-h-[520px] md:min-h-[280px] md:rounded-xl md:shadow-sm">
+    <section className="relative order-first -mx-3 -mt-3 h-[calc(100svh-var(--header-h,6.5rem))] min-h-[320px] overflow-hidden bg-muted md:order-none md:mx-0 md:mt-0 md:h-[46vh] md:max-h-[520px] md:min-h-[280px] md:rounded-xl md:shadow-sm">
       {item.kind === "image" && (
         <img
           key={item.product.id}
@@ -49,18 +44,7 @@ export function GalleryHero({ item, items, onOpen, onSelect }: GalleryHeroProps)
         />
       )}
       {item.kind === "video" && (
-        <video
-          key={item.product.id}
-          src={item.fullUrl}
-          muted
-          loop
-          autoPlay
-          playsInline
-          preload="auto"
-          data-featured-video
-          onContextMenu={(e) => e.preventDefault()}
-          className="absolute inset-0 h-full w-full select-none object-cover"
-        />
+        <VideoThumbnail key={item.fullUrl} src={item.fullUrl} />
       )}
       {item.kind === "pdf" && (
         <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#d6e0dc] via-[#80968e] to-[#354c46] text-white">
