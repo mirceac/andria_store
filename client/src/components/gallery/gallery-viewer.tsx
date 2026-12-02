@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ChevronLeft, ChevronRight, FileText, Info, RotateCw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, Info, RotateCw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { Link } from "wouter";
 import { Document, Page } from "react-pdf";
 import { VideoThumbnail } from "@/components/gallery/video-thumbnail";
+import { PDFThumbnail } from "@/components/pdf-thumbnail";
 import { cn } from "@/lib/utils";
 import type { GalleryItem } from "@/lib/gallery-media";
 import { enableHorizontalScroll } from "@/lib/horizontal-scroll";
@@ -232,7 +233,7 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
             </DialogPrimitive.Close>
           </header>
 
-          <div className="relative flex min-h-0 flex-1">
+          <div className="relative flex min-h-0 flex-1 basis-0 overflow-hidden">
           <div
             ref={setMediaElement}
             className={cn(
@@ -370,7 +371,7 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
           </div>
 
           {item?.kind === "pdf" && pageCount > 1 && (
-            <div className="z-20 flex items-center justify-center gap-3 py-2 text-sm" aria-label="PDF pages">
+            <div className="z-20 flex shrink-0 items-center justify-center gap-3 py-2 text-sm" aria-label="PDF pages">
               <ViewerButton label="Previous page" disabled={pageNumber <= 1} onClick={() => {
                 setLoaded(false); setPageSize(null); setPageNumber((page) => page - 1);
               }}><ChevronLeft className="h-5 w-5" /></ViewerButton>
@@ -384,7 +385,7 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
           {filmstripItems.length > 0 && (
             <div
               ref={filmstripRef}
-              className="scrollbar-hide z-20 flex gap-2 overflow-x-auto bg-gradient-to-t from-black/80 to-transparent px-3 py-3 sm:px-4"
+              className="scrollbar-hide z-20 flex shrink-0 gap-2 overflow-x-auto bg-gradient-to-t from-black/80 to-transparent px-3 py-3 sm:px-4"
             >
               {filmstripItems.map((candidate, i) => (
                 <button
@@ -401,7 +402,9 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
                   {candidate.kind === "video" ? (
                     <VideoThumbnail key={candidate.fullUrl} src={candidate.fullUrl} />
                   ) : candidate.kind === "pdf" ? (
-                    <span className="flex h-full w-full items-center justify-center bg-white/10"><FileText className="h-6 w-6" /></span>
+                    <span className="pointer-events-none absolute inset-0 flex items-start justify-center overflow-hidden bg-white">
+                      <PDFThumbnail pdfUrl={candidate.thumbUrl} width={56} height={78} showTryDirect={false} />
+                    </span>
                   ) : (
                     <img src={candidate.thumbUrl} alt="" loading="lazy" decoding="async" draggable={false} className="h-full w-full object-cover" />
                   )}
