@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { GalleryRow } from "@/components/gallery/gallery-row";
 import { GalleryViewer } from "@/components/gallery/gallery-viewer";
 import { PDFThumbnail } from "@/components/pdf-thumbnail";
-import { PDFViewerDialogProtected } from "@/components/pdf-viewer-dialog-protected";
 import { VariantSelectionDialog } from "@/components/variant-selection-dialog";
 import { useAuth } from "@/hooks/use-auth";
 import { useCart } from "@/hooks/use-cart";
@@ -22,7 +21,6 @@ export default function ProductPage() {
   const { user } = useAuth();
   const { addToCart, items: cartItems } = useCart();
   const [viewerOpen, setViewerOpen] = useState(false);
-  const [pdfOpen, setPdfOpen] = useState(false);
   const [variantOpen, setVariantOpen] = useState(false);
 
   const { data: product, isLoading } = useQuery<SelectProduct>({
@@ -73,7 +71,7 @@ export default function ProductPage() {
     else setVariantOpen(true);
   };
 
-  const openMedia = () => (item?.kind === "pdf" ? setPdfOpen(true) : setViewerOpen(true));
+  const openMedia = () => setViewerOpen(true);
 
   return (
     <div className="pb-10">
@@ -189,22 +187,13 @@ export default function ProductPage() {
         </div>
       )}
 
-      {(item?.kind === "image" || item?.kind === "video") && (
+      {item && (
         <GalleryViewer
           items={[item]}
           index={viewerOpen ? 0 : null}
           onIndexChange={() => {}}
           onClose={() => setViewerOpen(false)}
           showDetailsLink={false}
-        />
-      )}
-
-      {item?.kind === "pdf" && (
-        <PDFViewerDialogProtected
-          open={pdfOpen}
-          onOpenChange={setPdfOpen}
-          pdfUrl={item.fullUrl}
-          isPrivateProduct={item.isPrivate}
         />
       )}
 

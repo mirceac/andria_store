@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import { Link } from "wouter";
 import { Eye, FileImage, FileText, Info, Loader2, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PDFThumbnail } from "@/components/pdf-thumbnail";
 import { VideoThumbnail } from "@/components/gallery/video-thumbnail";
 import { useGalleryThumbnail } from "@/hooks/use-gallery-thumbnail";
 import { cn } from "@/lib/utils";
@@ -57,6 +58,9 @@ export function GalleryHero({ item, items, onOpen, onSelect, showDetailsLink = t
       {item.kind === "pdf" && (
         <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#d6e0dc] via-[#80968e] to-[#354c46] text-white">
           <FileText className="h-24 w-24 opacity-30" />
+          <div key={item.product.id} className="pointer-events-none absolute inset-0 flex items-start justify-center overflow-hidden pt-4 sm:justify-end sm:pr-[10%]">
+            <PDFThumbnail pdfUrl={item.thumbUrl} width={340} height={440} showTryDirect={false} className="shadow-2xl" />
+          </div>
         </div>
       )}
       {item.kind !== "video" && <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />}
@@ -139,7 +143,9 @@ export function GalleryHero({ item, items, onOpen, onSelect, showDetailsLink = t
                   ) : candidate.kind === "video" ? (
                     <VideoThumbnail key={candidate.fullUrl} src={candidate.fullUrl} />
                   ) : (
-                    <FileText className="h-5 w-5 text-white" />
+                    <span className="pointer-events-none absolute inset-0 flex items-start justify-center overflow-hidden bg-white">
+                      <PDFThumbnail pdfUrl={candidate.thumbUrl} width={56} height={78} showTryDirect={false} />
+                    </span>
                   )}
                 </button>
               );

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { GalleryItem } from "@/lib/gallery-media";
 import HomePage from "./home-page";
 
 const auth = vi.hoisted(() => ({ user: null as { id: number } | null }));
@@ -17,11 +18,37 @@ vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/contexts/search-context", () => ({ useSearch: () => ({ search: "" }) }));
 vi.mock("@/contexts/sort-context", () => ({ useSort: () => ({ sort: "name" }) }));
 vi.mock("@/components/gallery/category-sidebar", () => ({ CategorySidebar: () => null }));
-vi.mock("@/components/gallery/gallery-viewer", () => ({ GalleryViewer: () => null }));
-vi.mock("@/components/pdf-viewer-dialog-protected", () => ({ PDFViewerDialogProtected: () => null }));
+vi.mock("@/components/pdf-thumbnail", () => ({ PDFThumbnail: () => null }));
+vi.mock("@/components/gallery/gallery-viewer", () => ({
+  GalleryViewer: ({ items, index }: { items: GalleryItem[]; index: number | null }) =>
+    index === null ? null : <div data-testid="viewer">{items[index]?.product.name}: {items.map((item) => item.product.name).join(", ")}</div>,
+}));
 
 beforeEach(() => {
   Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: vi.fn() });
+});
+
+it("opens a local PDF in the same mixed-media viewer as images", async () => {
+  auth.user = { id: 7 };
+  const files = [new File(["pdf"], "plan.pdf", { type: "application/pdf" }), new File(["image"], "photo.png", { type: "image/png" })];
+  const root = {
+    name: "Portfolio", kind: "directory",
+    async *values() {
+      for (const file of files) yield { kind: "file", name: file.name, getFile: async () => file };
+    },
+  };
+  Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: vi.fn().mockResolvedValue(root) });
+  class MockURL extends URL {
+    static createObjectURL = vi.fn((file: Blob) => `blob:${(file as File).name}`);
+    static revokeObjectURL = vi.fn();
+  }
+  vi.stubGlobal("URL", MockURL);
+  render(<HomePage galleryPrefs={{ layout: "grid", size: "md", setLayout: vi.fn(), setSize: vi.fn() }} />);
+  fireEvent.click(screen.getByRole("button", { name: "Local folder" }));
+  fireEvent.click(screen.getByRole("button", { name: "Choose folder" }));
+  const buttons = await screen.findAllByRole("button", { name: "View plan.pdf" });
+  fireEvent.click(buttons[buttons.length - 1]);
+  expect(screen.getByTestId("viewer").textContent).toBe("plan.pdf: photo.png, plan.pdf");
 });
 
 afterEach(() => {

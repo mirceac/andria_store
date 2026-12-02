@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import type { SelectProduct, SelectUser } from "@db/schema";
-import { PDFViewerDialogProtected } from "@/components/pdf-viewer-dialog-protected";
 import { CategorySidebar } from "@/components/gallery/category-sidebar";
 import { GalleryHero } from "@/components/gallery/gallery-hero";
 import { GalleryRow } from "@/components/gallery/gallery-row";
@@ -44,7 +43,6 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [viewer, setViewer] = useState<{ items: GalleryItem[]; index: number } | null>(null);
-  const [pdfItem, setPdfItem] = useState<GalleryItem | null>(null);
   const [featuredItemId, setFeaturedItemId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -187,12 +185,7 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
   }, [categories, selectedCategoryId]);
 
   const openItem = (item: GalleryItem, list: GalleryItem[]) => {
-    if (item.kind === "pdf") {
-      setPdfItem(item);
-      return;
-    }
-    const media = list.filter((i) => i.kind === "image" || i.kind === "video");
-    setViewer({ items: media, index: media.findIndex((i) => i.product.id === item.product.id) });
+    setViewer({ items: list, index: list.findIndex((i) => i.product.id === item.product.id) });
   };
 
   if (isLoading && source === "database") {
@@ -221,18 +214,18 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
         {user && (
           <div className="flex flex-wrap items-center gap-2" aria-label="Gallery source">
             <Button variant={source === "database" ? "default" : "outline"} aria-pressed={source === "database"} onClick={() => {
-              setSource("database"); setSelectedCategoryId(null); setViewer(null); setPdfItem(null);
+              setSource("database"); setSelectedCategoryId(null); setViewer(null);
             }}>Store gallery</Button>
             <Button variant={source === "folder" ? "default" : "outline"} aria-pressed={source === "folder"} onClick={() => {
-              setSource("folder"); setSelectedCategoryId(null); setViewer(null); setPdfItem(null);
+              setSource("folder"); setSelectedCategoryId(null); setViewer(null);
             }}>Local folder</Button>
             {source === "folder" && local.supported && (
               <>
                 <Button variant="outline" disabled={local.loading} onClick={() => {
-                  setViewer(null); setPdfItem(null); setSelectedCategoryId(null); void local.chooseFolder();
+                  setViewer(null); setSelectedCategoryId(null); void local.chooseFolder();
                 }}>{local.folder ? "Choose another folder" : "Choose folder"}</Button>
                 {local.folder && <Button variant="outline" disabled={local.loading} onClick={() => {
-                  setViewer(null); setPdfItem(null); setSelectedCategoryId(null); void local.refresh();
+                  setViewer(null); setSelectedCategoryId(null); void local.refresh();
                 }}>Refresh folder</Button>}
               </>
             )}
@@ -332,12 +325,6 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
         showDetailsLink={source === "database"}
       />
 
-      <PDFViewerDialogProtected
-        open={pdfItem !== null}
-        onOpenChange={(open) => !open && setPdfItem(null)}
-        pdfUrl={pdfItem?.fullUrl ?? null}
-        isPrivateProduct={pdfItem?.isPrivate ?? false}
-      />
     </div>
   );
 }

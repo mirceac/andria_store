@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Info, RotateCw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, Info, RotateCw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { Link } from "wouter";
+import { Document, Page } from "react-pdf";
 import { VideoThumbnail } from "@/components/gallery/video-thumbnail";
 import { cn } from "@/lib/utils";
 import type { GalleryItem } from "@/lib/gallery-media";
@@ -28,6 +29,14 @@ const watermarkBackground = (() => {
   return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
 })();
 
+const pdfWatermarkBackground = (() => {
+  const svg =
+    "<svg xmlns='http://www.w3.org/2000/svg' width='260' height='160'>" +
+    "<text x='130' y='80' text-anchor='middle' transform='rotate(-25 130 80)' fill='black' fill-opacity='0.22' " +
+    "font-family='sans-serif' font-size='16' font-weight='900' letter-spacing='2'>© ANDRIA STORE</text></svg>";
+  return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+})();
+
 export function GalleryViewer({ items, index, onIndexChange, onClose, showDetailsLink = true }: GalleryViewerProps) {
   const item = index !== null ? items[index] : undefined;
   const open = item !== undefined;
@@ -39,6 +48,12 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [pageNumber, setPageNumber] = useState(1);
+  const [pageCount, setPageCount] = useState(0);
+  const [pageSize, setPageSize] = useState<{ width: number; height: number } | null>(null);
+  const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  const [mediaElement, setMediaElement] = useState<HTMLDivElement | null>(null);
+  const [pdfAttempt, setPdfAttempt] = useState(0);
   const gesture = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ dist: number; zoom: number } | null>(null);
@@ -70,7 +85,20 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
     setPan({ x: 0, y: 0 });
     setLoaded(false);
     setFailed(false);
-  }, [item?.fullUrl]);
+    setPageNumber(1);
+    setPageCount(0);
+    setPageSize(null);
+    setPdfAttempt(0);
+  }, [item?.fullUrl, item?.product.id]);
+
+  useEffect(() => {
+    if (!mediaElement || item?.kind !== "pdf") return;
+    const measure = () => setViewport({ width: mediaElement.clientWidth, height: mediaElement.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(mediaElement);
+    return () => observer.disconnect();
+  }, [mediaElement, item?.kind, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -172,7 +200,7 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
                 </p>
               )}
             </div>
-            {item?.kind === "image" && (
+            {(item?.kind === "image" || item?.kind === "pdf") && (
               <>
                 <ViewerButton label="Zoom out" onClick={() => setZoomLevel(zoom - 0.5)} disabled={zoom <= 1}>
                   <ZoomOut className="h-5 w-5" />
@@ -180,7 +208,7 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
                 <ViewerButton label="Zoom in" onClick={() => setZoomLevel(zoom + 0.5)} disabled={zoom >= MAX_ZOOM}>
                   <ZoomIn className="h-5 w-5" />
                 </ViewerButton>
-                <ViewerButton label="Rotate image" onClick={() => setRotation((current) => (current + 90) % 360)}>
+                <ViewerButton label={item.kind === "pdf" ? "Rotate PDF" : "Rotate image"} onClick={() => setRotation((current) => (current + 90) % 360)}>
                   <RotateCw className="h-5 w-5" />
                 </ViewerButton>
               </>
@@ -206,6 +234,7 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
 
           <div className="relative flex min-h-0 flex-1">
           <div
+            ref={setMediaElement}
             className={cn(
               "relative min-h-0 flex-1 overflow-hidden",
               item?.kind === "video" ? "flex items-center justify-center" : zoom > 1 ? (dragging ? "cursor-grabbing" : "cursor-grab") : "cursor-zoom-in"
@@ -248,15 +277,66 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
               />
             )}
 
+            {item?.kind === "pdf" && (
+              <div
+                className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                style={{
+                  transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom}) rotate(${rotation}deg)`,
+                  transition: dragging ? "none" : "transform 0.2s ease-out",
+                }}
+              >
+                <Document
+                  key={`${item.fullUrl}:${pdfAttempt}`}
+                  file={item.fullUrl}
+                  loading={null}
+                  error={null}
+                  onLoadSuccess={({ numPages }) => setPageCount(numPages)}
+                  onLoadError={() => setFailed(true)}
+                >
+                  <Page
+                    pageNumber={pageNumber}
+                    scale={pageSize && viewport.width && viewport.height
+                      ? Math.min(
+                          viewport.width / (rotation % 180 ? pageSize.height : pageSize.width),
+                          viewport.height / (rotation % 180 ? pageSize.width : pageSize.height),
+                        )
+                      : 1}
+                    renderTextLayer={false}
+                    renderAnnotationLayer={false}
+                    devicePixelRatio={Math.min((window.devicePixelRatio || 1) * zoom, 3)}
+                    loading={null}
+                    error={null}
+                    onLoadSuccess={(page) => {
+                      const { width, height } = page.getViewport({ scale: 1 });
+                      setPageSize((current) => current?.width === width && current.height === height ? current : { width, height });
+                    }}
+                    onLoadError={() => setFailed(true)}
+                    onRenderSuccess={() => setLoaded(true)}
+                    onRenderError={() => setFailed(true)}
+                  />
+                </Document>
+              </div>
+            )}
+
             {!loaded && !failed && (
-              <div className="absolute inset-0 flex items-center justify-center">
+              <div role="status" aria-label="Loading media" className="pointer-events-none absolute inset-0 flex items-center justify-center">
                 <div className="h-8 w-8 animate-spin rounded-full border-4 border-white/20 border-t-white" />
               </div>
             )}
-            {failed && <div className="absolute inset-0 flex items-center justify-center text-white/70">Failed to load media</div>}
+            {failed && (
+              <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/70" onPointerDown={(event) => event.stopPropagation()}>
+                <span>Failed to load media</span>
+                {item?.kind === "pdf" && (
+                  <button type="button" className="rounded-md bg-white px-3 py-2 text-sm font-semibold text-black" onClick={() => {
+                    setFailed(false); setLoaded(false); setPageNumber(1); setPageCount(0); setPageSize(null);
+                    setPdfAttempt((attempt) => attempt + 1);
+                  }}>Try again</button>
+                )}
+              </div>
+            )}
 
             {item && !item.isPrivate && (
-              <div className="pointer-events-none absolute inset-0 z-10" style={{ backgroundImage: watermarkBackground }} />
+              <div className="pointer-events-none absolute inset-0 z-10" style={{ backgroundImage: item.kind === "pdf" ? pdfWatermarkBackground : watermarkBackground }} />
             )}
 
           </div>
@@ -289,6 +369,18 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
           )}
           </div>
 
+          {item?.kind === "pdf" && pageCount > 1 && (
+            <div className="z-20 flex items-center justify-center gap-3 py-2 text-sm" aria-label="PDF pages">
+              <ViewerButton label="Previous page" disabled={pageNumber <= 1} onClick={() => {
+                setLoaded(false); setPageSize(null); setPageNumber((page) => page - 1);
+              }}><ChevronLeft className="h-5 w-5" /></ViewerButton>
+              <span>Page {pageNumber} / {pageCount}</span>
+              <ViewerButton label="Next page" disabled={pageNumber >= pageCount} onClick={() => {
+                setLoaded(false); setPageSize(null); setPageNumber((page) => page + 1);
+              }}><ChevronRight className="h-5 w-5" /></ViewerButton>
+            </div>
+          )}
+
           {filmstripItems.length > 0 && (
             <div
               ref={filmstripRef}
@@ -308,6 +400,8 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
                 >
                   {candidate.kind === "video" ? (
                     <VideoThumbnail key={candidate.fullUrl} src={candidate.fullUrl} />
+                  ) : candidate.kind === "pdf" ? (
+                    <span className="flex h-full w-full items-center justify-center bg-white/10"><FileText className="h-6 w-6" /></span>
                   ) : (
                     <img src={candidate.thumbUrl} alt="" loading="lazy" decoding="async" draggable={false} className="h-full w-full object-cover" />
                   )}

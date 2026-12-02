@@ -140,6 +140,7 @@ Default admin credentials:
 - Signed-in users can switch between the store gallery and **Local folder** on the home page.
 - Choose a folder to browse its subfolders as categories and its images, PDFs, and supported videos as gallery items. Files stay on the device; they are not uploaded or saved as products and cannot be viewed by other users.
 - Choose **Refresh folder** to re-read changes. Folder access is temporary: after leaving the page or reloading, choose the folder again.
+- PDFs open in the same full-screen viewer as images, with zoom, rotation and page navigation.
 - This feature requires a browser supporting the File System Access directory picker and a secure context (HTTPS or localhost). The browser may ask for permission to read the selected folder.
 
 ### Shopping Cart
