@@ -13,9 +13,10 @@ interface GalleryHeroProps {
   items: GalleryItem[];
   onOpen: (item: GalleryItem) => void;
   onSelect: (item: GalleryItem) => void;
+  showDetailsLink?: boolean;
 }
 
-export function GalleryHero({ item, items, onOpen, onSelect }: GalleryHeroProps) {
+export function GalleryHero({ item, items, onOpen, onSelect, showDetailsLink = true }: GalleryHeroProps) {
   const filmstrip = useRef<HTMLDivElement>(null);
   const featuredVideo = useRef<{ play: () => void }>(null);
   const videoPositions = useRef(new Map<string, number>());
@@ -107,14 +108,14 @@ export function GalleryHero({ item, items, onOpen, onSelect }: GalleryHeroProps)
           >
             <Eye className="h-5 w-5" />
           </Button>
-          <Link
+          {showDetailsLink && <Link
             href={`/product/${item.product.id}`}
             aria-label="Item details"
             title="Details"
             className="flex h-10 w-10 items-center justify-center rounded-full border border-white/40 bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             <Info className="h-5 w-5" />
-          </Link>
+          </Link>}
         </div>
         {items.length > 1 && (
           <div ref={filmstrip} aria-label="Featured items" className="scrollbar-hide relative flex touch-pan-x gap-2 overflow-x-auto px-1 py-1">

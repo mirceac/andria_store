@@ -24,7 +24,7 @@ export function PDFThumbnail({
 }: PDFThumbnailProps) {
   // Check if this is an external URL (not from our domain)
   const isExternalUrl = useMemo(() => {
-    if (!pdfUrl) return false;
+    if (!pdfUrl || pdfUrl.startsWith("blob:")) return false;
     try {
       const url = new URL(pdfUrl);
       return url.hostname !== window.location.hostname;
@@ -43,6 +43,7 @@ export function PDFThumbnail({
     // Generate URL using useMemo to prevent unnecessary re-renders
   const currentUrl = useMemo(() => {
     if (!pdfUrl) return null;
+    if (pdfUrl.startsWith("blob:")) return pdfUrl;
     
     // For external URLs, use the PDF proxy (similar to how images work)
     if (isExternalUrl) {

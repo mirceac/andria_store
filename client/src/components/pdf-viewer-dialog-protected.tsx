@@ -114,7 +114,7 @@ export function PDFViewerDialogProtected({
       return;
     }
     
-    if (retryCount > 0) {
+    if (retryCount > 0 && !pdfUrl.startsWith("blob:")) {
       const urlWithRetry = pdfUrl.includes('?') 
         ? `${pdfUrl}&retry=${retryCount}` 
         : `${pdfUrl}?retry=${retryCount}`;

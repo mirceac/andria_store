@@ -10,9 +10,10 @@ interface GalleryRowProps {
   onOpen: (item: GalleryItem) => void;
   onHover?: (item: GalleryItem) => void;
   onSeeAll?: () => void;
+  showDetailsLink?: boolean;
 }
 
-export function GalleryRow({ title, items, tileWidth, onOpen, onHover, onSeeAll }: GalleryRowProps) {
+export function GalleryRow({ title, items, tileWidth, onOpen, onHover, onSeeAll, showDetailsLink = true }: GalleryRowProps) {
   const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -38,7 +39,7 @@ export function GalleryRow({ title, items, tileWidth, onOpen, onHover, onSeeAll 
         >
           {items.map((item) => (
             <div key={item.product.id} className="shrink-0 snap-start" style={{ width: `min(${tileWidth}px, 44vw)` }}>
-              <GalleryTile item={item} onOpen={() => onOpen(item)} onHover={onHover} />
+              <GalleryTile item={item} onOpen={() => onOpen(item)} onHover={onHover} showDetailsLink={showDetailsLink} />
             </div>
           ))}
         </div>

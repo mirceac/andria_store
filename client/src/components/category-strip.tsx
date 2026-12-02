@@ -36,20 +36,24 @@ const rowClass = "flex gap-2 overflow-x-auto scrollbar-hide";
 // The home page owns the selection; it is synced through window events.
 export default function CategoryStrip() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [localCategories, setLocalCategories] = useState<Category[] | null>(null);
 
   const { data: categories } = useQuery<Category[]>({
     queryKey: ["/api/categories/tree"],
   });
 
   useEffect(() => {
-    const onChanged = (e: Event) =>
-      setSelectedId((e as CustomEvent<{ categoryId: number | null }>).detail.categoryId);
+    const onChanged = (e: Event) => {
+      const detail = (e as CustomEvent<{ categoryId: number | null; categories?: Category[] }>).detail;
+      setSelectedId(detail.categoryId);
+      setLocalCategories(detail.categories ?? null);
+    };
     window.addEventListener("categorySelected", onChanged);
     window.dispatchEvent(new Event("requestCategorySelection"));
     return () => window.removeEventListener("categorySelected", onChanged);
   }, []);
 
-  const roots = useMemo(() => buildTree(categories || []), [categories]);
+  const roots = useMemo(() => buildTree(localCategories ?? categories ?? []), [localCategories, categories]);
 
   const path = useMemo(() => {
     const result: Node[] = [];

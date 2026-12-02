@@ -15,9 +15,10 @@ interface GalleryTileProps {
   natural?: boolean;
   className?: string;
   style?: CSSProperties;
+  showDetailsLink?: boolean;
 }
 
-export function GalleryTile({ item, onOpen, onHover, natural = false, className, style }: GalleryTileProps) {
+export function GalleryTile({ item, onOpen, onHover, natural = false, className, style, showDetailsLink = true }: GalleryTileProps) {
   const [touchActive, setTouchActive] = useState(false);
   const tileRef = useRef<HTMLDivElement>(null);
   const thumbnail = useGalleryThumbnail(item.thumbUrl, item.fullUrl);
@@ -116,14 +117,14 @@ export function GalleryTile({ item, onOpen, onHover, natural = false, className,
       >
         <Eye className="h-4 w-4" />
       </button>
-      <Link
+      {showDetailsLink && <Link
         href={`/product/${product.id}`}
         aria-label={`Details for ${product.name}`}
         title="Details"
         className={cn("absolute bottom-2 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-black opacity-0 pointer-events-none shadow-sm transition-opacity duration-200 hover:bg-white focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100", touchActive && "pointer-events-auto opacity-100")}
       >
         <Info className="h-4 w-4" />
-      </Link>
+      </Link>}
     </div>
   );
 }
