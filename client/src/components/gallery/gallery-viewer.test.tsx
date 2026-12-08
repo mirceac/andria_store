@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useState, type ReactNode } from "react";
 import type { GalleryItem } from "@/lib/gallery-media";
 import { GalleryViewer } from "./gallery-viewer";
+vi.mock("@/components/pdf-thumbnail", () => ({ PDFThumbnail: () => null }));
 
 vi.mock("react-pdf", () => ({
   Document: ({ file, onLoadSuccess, onLoadError, children }: {

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import CategoryStrip from "@/components/category-strip";
 import { useAuth } from "@/hooks/use-auth";
@@ -12,13 +12,15 @@ import {
   Box,
   Pyramid,
   Pencil,
-  Search,
   Settings,
   LogOut,
   Menu,
   LayoutGrid,
   Users,
   SlidersHorizontal,
+  Search,
+  X,
+  FolderOpen,
   Moon,
   Sun,
 } from "lucide-react";
@@ -34,17 +36,10 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Input } from "@/components/ui/input";
-import { useSearch } from "@/contexts/search-context";
-import { useSort } from "@/contexts/sort-context";
+import { GallerySearchField, GallerySortSelect } from "@/components/gallery/gallery-search-sort";
+import { GallerySourcePanel } from "@/components/gallery/gallery-source-panel";
+import { useGallerySource } from "@/contexts/gallery-source-context";
 import { useCart } from "@/hooks/use-cart";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useQuery } from "@tanstack/react-query";
 
 export default function Navbar({ galleryPrefs, theme, onThemeChange }: {
@@ -57,9 +52,10 @@ export default function Navbar({ galleryPrefs, theme, onThemeChange }: {
   const { user, logoutMutation } = useAuth();
   const { items } = useCart();
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
-  const { search, setSearch } = useSearch();
-  const { sort, setSort } = useSort();
+  const { source } = useGallerySource();
   const headerRef = useRef<HTMLElement>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const showSearchToggle = location === "/" && isMobile;
 
   // Lets sticky page content sit directly below the header, whatever its height
   useEffect(() => {
@@ -143,37 +139,22 @@ export default function Navbar({ galleryPrefs, theme, onThemeChange }: {
 
         {/* Right Side: Search + Sort + Profile - Absolutely positioned to always stay in same place */}
         <div className="absolute right-2 sm:right-2 flex items-center justify-end gap-0.5 sm:gap-2 flex-shrink-0">
-          {/* Search Bar */}
-          <div className="relative hidden w-28 flex-shrink-0 md:block lg:w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Search the gallery..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 bg-card border-border focus:border-primary"
-            />
-          </div>
-          <Select value={sort} onValueChange={(value: typeof sort) => setSort(value)}>
-            <SelectTrigger className="hidden w-[120px] flex-shrink-0 bg-transparent md:flex lg:w-[140px]">
-              <SelectValue placeholder="Sort by" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="name">Name (A-Z)</SelectItem>
-              <SelectItem value="newest">Newest first</SelectItem>
-              <SelectItem value="price_asc">Price (Low-High)</SelectItem>
-              <SelectItem value="price_desc">Price (High-Low)</SelectItem>
-            </SelectContent>
-          </Select>
+          <GallerySearchField className="hidden w-40 flex-shrink-0 md:block lg:w-80 xl:w-96" />
+          <GallerySortSelect className="hidden w-[7.5rem] md:flex" />
 
+          {showSearchToggle && (
+            <Button variant="ghost" aria-label="Search the gallery" onClick={() => setSearchOpen(true)} className={`${buttonClasses} h-10 w-10 p-0`}>
+              <Search className="h-5 w-5" />
+            </Button>
+          )}
           <div className="h-6 w-px bg-border hidden md:block" />
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="ghost" aria-label="Display settings" className={`${buttonClasses} h-10 w-10 p-0`}>
-                <SlidersHorizontal className="h-5 w-5" />
+                {user && source === "folder" ? <FolderOpen className="h-5 w-5 text-primary" /> : <SlidersHorizontal className="h-5 w-5" />}
               </Button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-auto max-w-[calc(100vw-1.5rem)] p-3">
+            <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1.5rem)] p-3">
               <p className="mb-2 text-sm font-medium">Display settings</p>
               <button
                 type="button"
@@ -186,6 +167,17 @@ export default function Navbar({ galleryPrefs, theme, onThemeChange }: {
                 Dark theme
                 <span aria-hidden="true" className="ml-auto text-xs text-muted-foreground">{theme === "dark" ? "On" : "Off"}</span>
               </button>
+              {showSearchToggle && (
+                <div className="mb-2 space-y-2 border-b pb-3">
+                  <p className="text-sm font-medium">Sort by</p>
+                  <GallerySortSelect className="w-full" />
+                </div>
+              )}
+              {location === "/" && user && (
+                <div className="mt-2 border-t pt-3">
+                  <GallerySourcePanel />
+                </div>
+              )}
               {location === "/" && (
                 <div className="mt-2 border-t pt-3">
                   <p className="mb-2 text-sm font-medium">Gallery layout and size</p>
@@ -318,35 +310,17 @@ export default function Navbar({ galleryPrefs, theme, onThemeChange }: {
             </Link>
           )}
         </div>
+        {showSearchToggle && searchOpen && (
+          <div className="absolute inset-0 z-20 flex items-center gap-2 bg-chrome px-3">
+            <GallerySearchField className="flex-1" autoFocus onEscape={() => setSearchOpen(false)} />
+            <Button variant="ghost" aria-label="Close search" onClick={() => setSearchOpen(false)} className={`${buttonClasses} h-10 w-10 flex-shrink-0 p-0`}>
+              <X className="h-5 w-5" />
+            </Button>
+          </div>
+        )}
       </div>
     </nav>
     {location === "/" && !isMobile && <CategoryStrip />}
-    {location === "/" && isMobile && (
-      <div className="flex items-center gap-2 border-b border-border bg-chrome px-3 py-2">
-        <div className="relative min-w-0 flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            placeholder="Search the gallery..."
-            aria-label="Search the gallery"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-10 w-full border-border bg-card pl-9 focus:border-primary"
-          />
-        </div>
-        <Select value={sort} onValueChange={(value: typeof sort) => setSort(value)}>
-          <SelectTrigger aria-label="Sort by" className="h-10 w-[128px] flex-shrink-0 bg-card">
-            <SelectValue placeholder="Sort by" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="name">Name (A-Z)</SelectItem>
-            <SelectItem value="newest">Newest first</SelectItem>
-            <SelectItem value="price_asc">Price (Low-High)</SelectItem>
-            <SelectItem value="price_desc">Price (High-Low)</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-    )}
     </header>
   );
 }

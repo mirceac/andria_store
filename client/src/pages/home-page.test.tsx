@@ -2,6 +2,16 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { GalleryItem } from "@/lib/gallery-media";
 import HomePage from "./home-page";
+import { GallerySourceProvider } from "@/contexts/gallery-source-context";
+import { GallerySourcePanel } from "@/components/gallery/gallery-source-panel";
+
+const prefs = { layout: "grid", size: "md", setLayout: vi.fn(), setSize: vi.fn() } as const;
+const page = () => (
+  <GallerySourceProvider>
+    {auth.user && <GallerySourcePanel />}
+    <HomePage galleryPrefs={prefs} />
+  </GallerySourceProvider>
+);
 
 const auth = vi.hoisted(() => ({ user: null as { id: number } | null }));
 vi.mock("@tanstack/react-query", () => ({
@@ -43,9 +53,9 @@ it("opens a local PDF in the same mixed-media viewer as images", async () => {
     static revokeObjectURL = vi.fn();
   }
   vi.stubGlobal("URL", MockURL);
-  render(<HomePage galleryPrefs={{ layout: "grid", size: "md", setLayout: vi.fn(), setSize: vi.fn() }} />);
+  render(page());
   fireEvent.click(screen.getByRole("button", { name: "Local folder" }));
-  fireEvent.click(screen.getByRole("button", { name: "Choose folder" }));
+  fireEvent.click(screen.getAllByRole("button", { name: "Choose folder" })[0]);
   const buttons = await screen.findAllByRole("button", { name: "View plan.pdf" });
   fireEvent.click(buttons[buttons.length - 1]);
   expect(screen.getByTestId("viewer").textContent).toBe("plan.pdf: photo.png, plan.pdf");
@@ -60,7 +70,7 @@ afterEach(() => {
 });
 
 it("keeps the featured item when a gallery card is hovered or focused", () => {
-  render(<HomePage galleryPrefs={{ layout: "grid", size: "md", setLayout: vi.fn(), setSize: vi.fn() }} />);
+  render(page());
   expect(screen.getByRole("heading", { name: "Featured video" })).toBeTruthy();
   const card = screen.getByRole("button", { name: "View Other video video" });
   fireEvent.mouseEnter(card.parentElement!);
@@ -90,9 +100,9 @@ it("browses and refreshes a private local folder without product links", async (
   }
   vi.stubGlobal("URL", MockURL);
 
-  const view = render(<HomePage galleryPrefs={{ layout: "grid", size: "md", setLayout: vi.fn(), setSize: vi.fn() }} />);
+  const view = render(page());
   fireEvent.click(screen.getByRole("button", { name: "Local folder" }));
-  fireEvent.click(screen.getByRole("button", { name: "Choose folder" }));
+  fireEvent.click(screen.getAllByRole("button", { name: "Choose folder" })[0]);
   expect(await screen.findByRole("heading", { name: "photo.png" })).toBeTruthy();
   expect(screen.queryByRole("link", { name: /details/i })).toBeNull();
   expect(screen.queryByText("Featured video")).toBeNull();
@@ -108,7 +118,7 @@ it("browses and refreshes a private local folder without product links", async (
   expect(screen.getByRole("heading", { name: "Featured video" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Local folder" }));
   auth.user = null;
-  view.rerender(<HomePage galleryPrefs={{ layout: "grid", size: "md", setLayout: vi.fn(), setSize: vi.fn() }} />);
+  view.rerender(page());
   expect(screen.queryByText("new.png")).toBeNull();
   expect(screen.queryByRole("button", { name: "Local folder" })).toBeNull();
   expect(revoke).toHaveBeenCalledWith("blob:second");

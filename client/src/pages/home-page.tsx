@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { FolderOpen, Loader2 } from "lucide-react";
 import type { SelectProduct, SelectUser } from "@db/schema";
 import { CategorySidebar } from "@/components/gallery/category-sidebar";
 import { GalleryHero } from "@/components/gallery/gallery-hero";
@@ -10,7 +10,8 @@ import { GalleryViewer } from "@/components/gallery/gallery-viewer";
 import { useAuth } from "@/hooks/use-auth";
 import { GALLERY_SIZE_PX, type useGalleryPrefs } from "@/hooks/use-gallery-prefs";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useLocalFolder } from "@/hooks/use-local-folder";
+import { useGallerySource } from "@/contexts/gallery-source-context";
+import { folderStatus } from "@/components/gallery/gallery-source-panel";
 import { Button } from "@/components/ui/button";
 import { useSearch } from "@/contexts/search-context";
 import { useSort } from "@/contexts/sort-context";
@@ -37,8 +38,7 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
   const { sort } = useSort();
   const isMobile = useIsMobile();
   const { layout, size } = galleryPrefs;
-  const [source, setSource] = useState<"database" | "folder">("database");
-  const local = useLocalFolder(user?.id);
+  const { source, local } = useGallerySource();
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -102,6 +102,14 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
   useEffect(() => {
     setFeaturedItemId(null);
   }, [selectedCategoryId, search, sort, source, local.folder]);
+
+  // A different source or folder means the old category and open viewer no longer apply
+  const sourceMounted = useRef(false);
+  useEffect(() => {
+    if (!sourceMounted.current) { sourceMounted.current = true; return; }
+    setSelectedCategoryId(null);
+    setViewer(null);
+  }, [source, local.folder]);
 
   const items = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -211,33 +219,13 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
       />
 
       <div className="flex flex-col gap-5 px-3 py-3 md:p-4" onContextMenu={(e) => e.preventDefault()}>
-        {user && (
-          <div className="flex flex-wrap items-center gap-2" aria-label="Gallery source">
-            <Button variant={source === "database" ? "default" : "outline"} aria-pressed={source === "database"} onClick={() => {
-              setSource("database"); setSelectedCategoryId(null); setViewer(null);
-            }}>Store gallery</Button>
-            <Button variant={source === "folder" ? "default" : "outline"} aria-pressed={source === "folder"} onClick={() => {
-              setSource("folder"); setSelectedCategoryId(null); setViewer(null);
-            }}>Local folder</Button>
-            {source === "folder" && local.supported && (
-              <>
-                <Button variant="outline" disabled={local.loading} onClick={() => {
-                  setViewer(null); setSelectedCategoryId(null); void local.chooseFolder();
-                }}>{local.folder ? "Choose another folder" : "Choose folder"}</Button>
-                {local.folder && <Button variant="outline" disabled={local.loading} onClick={() => {
-                  setViewer(null); setSelectedCategoryId(null); void local.refresh();
-                }}>Refresh folder</Button>}
-              </>
-            )}
-          </div>
-        )}
         {source === "folder" && (
-          <div className="text-sm text-muted-foreground" role={local.error ? "alert" : undefined}>
-            {local.error ? `Could not read folder: ${local.error}` : !local.supported
-              ? "Folder browsing requires a supported browser and a secure connection (HTTPS or localhost)."
-              : local.loading ? "Reading folder..." : local.folder
-                ? `Browsing ${local.folder.handle.name}. Files stay in this browser; refresh to see changes.`
-                : "Choose a folder to browse it privately in this browser. Files are not uploaded."}
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground" role={local.error ? "alert" : undefined}>
+            <FolderOpen className="h-4 w-4 flex-shrink-0 text-primary" />
+            <span className="min-w-0 flex-1">{folderStatus(local)}</span>
+            {local.supported && !local.folder && (
+              <Button className="h-8" disabled={local.loading} onClick={() => void local.chooseFolder()}>Choose folder</Button>
+            )}
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">

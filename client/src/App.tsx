@@ -25,6 +25,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { initPdfWorker } from '@/lib/pdf-worker';
 import { SearchProvider } from '@/contexts/search-context';
 import { SortProvider } from '@/contexts/sort-context';
+import { GallerySourceProvider } from '@/contexts/gallery-source-context';
 import CheckoutPage from "@/pages/checkout-page";
 import { useGalleryPrefs } from "@/hooks/use-gallery-prefs";
 import { useState } from "react";
@@ -74,7 +75,9 @@ function App() {
       <SortProvider>
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
-            <Router />
+            <GallerySourceProvider>
+              <Router />
+            </GallerySourceProvider>
             <Toaster />
             <InstallPWAPrompt />
           </AuthProvider>
