@@ -78,6 +78,60 @@ it("keeps the featured item when a gallery card is hovered or focused", () => {
   expect(screen.getByRole("heading", { name: "Featured video" })).toBeTruthy();
 });
 
+it("lets phones select photos without a directory picker and replace the selection", async () => {
+  auth.user = { id: 7 };
+  const revoke = vi.fn();
+  class MockURL extends URL {
+    static createObjectURL = vi.fn((file: Blob) => `blob:${(file as File).name}`);
+    static revokeObjectURL = revoke;
+  }
+  vi.stubGlobal("URL", MockURL);
+  render(page());
+  fireEvent.click(screen.getByRole("button", { name: "Local folder" }));
+  expect(screen.getAllByText(/Folder selection isn't available/).length).toBeGreaterThan(0);
+  const input = screen.getByLabelText("Select photos or files", { selector: "input" });
+  const click = vi.spyOn(input as HTMLInputElement, "click").mockImplementation(() => {});
+  fireEvent.click(screen.getAllByRole("button", { name: "Choose photos or files" })[0]);
+  expect(click).toHaveBeenCalledOnce();
+  fireEvent.change(input, { target: { files: [new File(["image"], "phone.jpg", { type: "image/jpeg" })] } });
+  expect(await screen.findByRole("heading", { name: "phone.jpg" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Refresh folder" })).toBeNull();
+  expect(screen.getAllByText(/select again to see changes/).length).toBeGreaterThan(0);
+  fireEvent.change(input, { target: { files: [new File(["image"], "next.jpg", { type: "image/jpeg" })] } });
+  expect(await screen.findByRole("heading", { name: "next.jpg" })).toBeTruthy();
+  await waitFor(() => expect(revoke).toHaveBeenCalledWith("blob:phone.jpg"));
+});
+
+it("uses the folder input when the directory picker API is unavailable", async () => {
+  auth.user = { id: 7 };
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "webkitdirectory");
+  Object.defineProperty(HTMLInputElement.prototype, "webkitdirectory", { configurable: true, value: false });
+  const photo = new File(["image"], "photo.png", { type: "image/png" });
+  Object.defineProperty(photo, "webkitRelativePath", { value: "Portfolio/Designs/photo.png" });
+  class MockURL extends URL {
+    static createObjectURL = vi.fn(() => "blob:photo");
+    static revokeObjectURL = vi.fn();
+  }
+  vi.stubGlobal("URL", MockURL);
+  try {
+    render(page());
+    fireEvent.click(screen.getByRole("button", { name: "Local folder" }));
+    const input = screen.getByLabelText("Select folder files", { selector: "input" });
+    expect(input.hasAttribute("webkitdirectory")).toBe(true);
+    const click = vi.spyOn(input as HTMLInputElement, "click").mockImplementation(() => {});
+    fireEvent.click(screen.getAllByRole("button", { name: "Choose folder" })[0]);
+    expect(click).toHaveBeenCalledOnce();
+    fireEvent.change(input, { target: { files: [photo] } });
+    expect(await screen.findByRole("heading", { name: "photo.png" })).toBeTruthy();
+    fireEvent(window, new CustomEvent("selectCategory", { detail: { categoryId: 1 } }));
+    expect(screen.getByText("Designs")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Refresh folder" })).toBeNull();
+  } finally {
+    if (descriptor) Object.defineProperty(HTMLInputElement.prototype, "webkitdirectory", descriptor);
+    else Reflect.deleteProperty(HTMLInputElement.prototype, "webkitdirectory");
+  }
+});
+
 it("browses and refreshes a private local folder without product links", async () => {
   auth.user = { id: 7 };
   let files = [new File(["image"], "photo.png", { type: "image/png", lastModified: 1 })];

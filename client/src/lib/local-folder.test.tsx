@@ -1,5 +1,28 @@
 import { expect, it, vi } from "vitest";
-import { makeLocalGalleryItems, readLocalFolder, type LocalDirectoryHandle } from "./local-folder";
+import { makeLocalGalleryItems, readLocalFolder, readSelectedFiles, type LocalDirectoryHandle } from "./local-folder";
+
+it("reconstructs folders from relative paths and keeps individually selected photos at the root", () => {
+  const file = (name: string, path: string, type: string) => {
+    const result = new File(["content"], name, { type });
+    Object.defineProperty(result, "webkitRelativePath", { value: path });
+    return result;
+  };
+  const result = readSelectedFiles([
+    file("cover.jpg", "Portfolio/cover.jpg", "image/jpeg"),
+    file("plan.pdf", "Portfolio/Designs/Plans/plan.pdf", "application/pdf"),
+    file("photo.png", "Portfolio/Designs/photo.png", "image/png"),
+    file("note.txt", "Portfolio/Designs/note.txt", "text/plain"),
+  ]);
+  expect(result.name).toBe("Portfolio");
+  expect(result.contents.categories.map(({ name, parent_id }) => [name, parent_id])).toEqual([["Designs", null], ["Plans", 1]]);
+  expect(result.contents.files.map(({ file, categoryId }) => [file.name, categoryId])).toEqual([
+    ["cover.jpg", null], ["plan.pdf", 2], ["photo.png", 1],
+  ]);
+  const flat = readSelectedFiles([file("phone.jpg", "", "image/jpeg")]);
+  expect(flat.name).toBe("Selected files");
+  expect(flat.contents.categories).toEqual([]);
+  expect(flat.contents.files[0].categoryId).toBeNull();
+});
 
 it("preserves nested and empty directories, ignores unsupported files, and keeps root files uncategorised", async () => {
   const file = (name: string, type: string) => ({

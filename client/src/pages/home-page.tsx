@@ -226,6 +226,9 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
             {local.supported && !local.folder && (
               <Button className="h-8" disabled={local.loading} onClick={() => void local.chooseFolder()}>Choose folder</Button>
             )}
+            {!local.folder && (
+              <Button className="h-8" disabled={local.loading} onClick={local.chooseFiles}>Choose photos or files</Button>
+            )}
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">

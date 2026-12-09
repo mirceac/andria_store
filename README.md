@@ -139,9 +139,11 @@ Default admin credentials:
 ### Local folder gallery
 - Signed-in users can switch between the store gallery and **Local folder** on the home page.
 - Choose a folder to browse its subfolders as categories and its images, PDFs, and supported videos as gallery items. Files stay on the device; they are not uploaded or saved as products and cannot be viewed by other users.
-- Choose **Refresh folder** to re-read changes. Folder access is temporary: after leaving the page or reloading, choose the folder again.
+- On phones or browsers without folder access, choose **photos or files** instead; the browser's picker determines whether a photo library or files are available. Individual selections have no folder hierarchy.
+- Where the browser offers folder selection without the File System Access API, subfolders containing selected files appear as categories; empty folders cannot be detected.
+- Choose **Refresh folder** to re-read changes when available. Otherwise, select the folder or files again to see changes. Access is temporary: after leaving the page or reloading, select them again.
 - PDFs open in the same full-screen viewer as images, with zoom, rotation and page navigation.
-- This feature requires a browser supporting the File System Access directory picker and a secure context (HTTPS or localhost). The browser may ask for permission to read the selected folder.
+- Folder picker availability varies by browser and device. The File System Access picker requires a secure context (HTTPS or localhost) and may ask for permission.
 
 ### Shopping Cart
 - Add/remove products

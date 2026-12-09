@@ -21,7 +21,37 @@ export function GallerySourceProvider({ children }: { children: ReactNode }) {
 function SourceState({ userId, children }: { userId: number | undefined; children: ReactNode }) {
   const [source, setSource] = useState<GallerySource>("database");
   const local = useLocalFolder(userId);
-  return <GallerySourceContext.Provider value={{ source, setSource, local }}>{children}</GallerySourceContext.Provider>;
+  return (
+    <GallerySourceContext.Provider value={{ source, setSource, local }}>
+      {children}
+      <input
+        ref={(input) => {
+          local.directoryInput.current = input;
+          input?.setAttribute("webkitdirectory", "");
+        }}
+        type="file"
+        multiple
+        hidden
+        aria-label="Select folder files"
+        onChange={(event) => {
+          local.selectFiles(event.currentTarget.files);
+          event.currentTarget.value = "";
+        }}
+      />
+      <input
+        ref={local.filesInput}
+        type="file"
+        accept="image/*,video/*,application/pdf"
+        multiple
+        hidden
+        aria-label="Select photos or files"
+        onChange={(event) => {
+          local.selectFiles(event.currentTarget.files);
+          event.currentTarget.value = "";
+        }}
+      />
+    </GallerySourceContext.Provider>
+  );
 }
 
 export function useGallerySource() {

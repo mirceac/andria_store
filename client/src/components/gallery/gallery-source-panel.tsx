@@ -5,10 +5,10 @@ import { cn } from "@/lib/utils";
 
 export function folderStatus(local: ReturnType<typeof useGallerySource>["local"]) {
   if (local.error) return `Could not read folder: ${local.error}`;
-  if (!local.supported) return "Folder browsing requires a supported browser (Chrome, Edge) and a secure connection.";
   if (local.loading) return "Reading folder...";
-  if (local.folder) return `${local.folder.handle.name} · stays in this browser, refresh to see changes`;
-  return "Pick a folder: each sub-folder becomes a category. Nothing is uploaded.";
+  if (local.folder) return `${local.folder.name} · stays in this browser; ${local.folder.handle ? "refresh" : "select again"} to see changes`;
+  if (!local.supported) return "Folder selection isn't available in this browser. Choose photos or files instead; nothing is uploaded.";
+  return "Choose a folder or select photos and files. Nothing is uploaded.";
 }
 
 export function GallerySourcePanel() {
@@ -40,19 +40,22 @@ export function GallerySourcePanel() {
       </div>
       {source === "folder" && (
         <div className="space-y-2">
-          {local.supported && (
-            <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {local.supported && (
               <Button variant="outline" className="h-9 flex-1" disabled={local.loading} onClick={() => void local.chooseFolder()}>
                 <FolderOpen className="mr-1.5 h-4 w-4" />
                 {local.folder ? "Choose another folder" : "Choose folder"}
               </Button>
-              {local.folder && (
-                <Button variant="outline" className="h-9 px-3" disabled={local.loading} aria-label="Refresh folder" title="Refresh folder" onClick={() => void local.refresh()}>
-                  <FolderSync className="h-4 w-4" />
-                </Button>
-              )}
-            </div>
-          )}
+            )}
+            <Button variant="outline" className="h-9 flex-1 whitespace-nowrap" disabled={local.loading} onClick={local.chooseFiles}>
+              Choose photos or files
+            </Button>
+            {local.folder?.handle && (
+              <Button variant="outline" className="h-9 px-3" disabled={local.loading} aria-label="Refresh folder" title="Refresh folder" onClick={() => void local.refresh()}>
+                <FolderSync className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
           <p className="text-xs text-muted-foreground" role={local.error ? "alert" : undefined}>{folderStatus(local)}</p>
         </div>
       )}

@@ -45,6 +45,32 @@ export async function readLocalFolder(root: LocalDirectoryHandle): Promise<Local
   return { categories, files };
 }
 
+export function readSelectedFiles(selected: File[]): { name: string; contents: LocalFolderContents } {
+  const categories: Category[] = [];
+  const files: LocalFile[] = [];
+  const directories = new Map<string, number>();
+  const name = selected[0]?.webkitRelativePath?.split("/")[0] || "Selected files";
+
+  for (const file of selected) {
+    const parts = file.webkitRelativePath ? file.webkitRelativePath.split("/").slice(1, -1) : [];
+    let parentId: number | null = null;
+    let path = "";
+    for (const part of parts) {
+      path += `/${part}`;
+      let id = directories.get(path);
+      if (id === undefined) {
+        id = categories.length + 1;
+        directories.set(path, id);
+        categories.push({ id, name: part, parent_id: parentId, description: null, created_at: "" });
+      }
+      parentId = id;
+    }
+    const kind = mediaKind(file);
+    if (kind) files.push({ file, categoryId: parentId, kind });
+  }
+  return { name, contents: { categories, files } };
+}
+
 export function makeLocalGalleryItems(contents: LocalFolderContents, userId: number): GalleryItem[] {
   const items: GalleryItem[] = [];
   try {
