@@ -340,6 +340,17 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
               <div className="pointer-events-none absolute inset-0 z-10" style={{ backgroundImage: item.kind === "pdf" ? pdfWatermarkBackground : watermarkBackground }} />
             )}
 
+            {items.length > 1 && index !== null && (
+              <>
+                <ViewerButton label="Previous item" disabled={index === 0} onClick={() => go(-1)} onPointerDown={(event) => event.stopPropagation()} className="absolute left-2 top-1/2 z-20 flex -translate-y-1/2 bg-black/60 hover:bg-black/80 disabled:opacity-30 sm:left-4">
+                  <ChevronLeft className="h-6 w-6" />
+                </ViewerButton>
+                <ViewerButton label="Next item" disabled={index === items.length - 1} onClick={() => go(1)} onPointerDown={(event) => event.stopPropagation()} className="absolute right-2 top-1/2 z-20 flex -translate-y-1/2 bg-black/60 hover:bg-black/80 disabled:opacity-30 sm:right-4">
+                  <ChevronRight className="h-6 w-6" />
+                </ViewerButton>
+              </>
+            )}
+
           </div>
           {showDetailsLink && detailsOpen && item && (
             <aside className="absolute inset-x-0 bottom-0 z-30 max-h-[45vh] overflow-y-auto border-t border-white/10 bg-black/95 p-4 pb-6 backdrop-blur sm:relative sm:inset-auto sm:max-h-none sm:w-80 sm:shrink-0 sm:border-l sm:border-t-0 sm:p-5">

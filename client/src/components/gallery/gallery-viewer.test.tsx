@@ -60,6 +60,7 @@ it("views PDFs in the gallery, navigates pages and media, and resets the documen
   }
   render(<Viewer />);
   expect(screen.getByTestId("pdf-source").textContent).toBe("blob:pdf");
+  expect((screen.getByRole("button", { name: "Previous item" }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByText("Load PDF"));
   fireEvent.click(screen.getByText("Render page 1"));
   expect(screen.getByText("Page 1 / 3")).toBeTruthy();
@@ -68,9 +69,11 @@ it("views PDFs in the gallery, navigates pages and media, and resets the documen
   expect(screen.getByText("Render page 2")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Next page" }));
   expect((screen.getByRole("button", { name: "Next page" }) as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.click(screen.getByRole("button", { name: "Show Photo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Next item" }));
   expect(screen.queryByTestId("pdf-source")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Show Document" }));
+  expect(screen.getByRole("img", { name: "Photo" })).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Next item" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Previous item" }));
   expect(screen.getByText("Render page 1")).toBeTruthy();
   fireEvent.click(screen.getByText("Fail PDF"));
   expect(screen.getByRole("alert").textContent).toContain("Failed to load media");
