@@ -199,14 +199,6 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
     setViewer({ items: list, index: list.findIndex((i) => i.product.id === item.product.id) });
   };
 
-  if (isLoading && source === "database") {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
-
   const tileWidth = GALLERY_SIZE_PX[size];
   const showRows = layout === "rows" && !search.trim() && sections.length > 1;
   const columnWidth = `min(${tileWidth}px, 44vw)`;
@@ -214,6 +206,60 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
   const hasMoreLocalItems = source === "folder" && (showRows
     ? sections.some((section) => section.items.length > visibleCount)
     : items.length > visibleCount);
+
+  // Memoized so opening or navigating the viewer doesn't re-render every tile
+  const tiles = useMemo(() => (
+    <>
+      {items.length > 0 && showRows && (
+        <div className="space-y-7">
+          {sections.map((section) => (
+            <GalleryRow
+              key={section.key}
+              title={section.title}
+              items={source === "folder" ? section.items.slice(0, visibleCount) : section.items}
+              tileWidth={tileWidth}
+              onOpen={(item) => openItem(item, section.items)}
+              onSeeAll={section.categoryId ? () => handleCategorySelect(section.categoryId!) : undefined}
+              showDetailsLink={source === "database"}
+              wrap={source === "folder"}
+            />
+          ))}
+        </div>
+      )}
+
+      {items.length > 0 && !showRows && layout === "masonry" && (
+        <div style={{ columnWidth, columnGap: "0.75rem" }}>
+          {visibleItems.map((item) => (
+            <div key={item.product.id} className="mb-3 break-inside-avoid">
+              <GalleryTile item={item} natural onOpen={() => openItem(item, items)} showDetailsLink={source === "database"} />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {items.length > 0 && !showRows && layout !== "masonry" && (
+        <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${columnWidth}, 1fr))` }}>
+          {visibleItems.map((item) => (
+            <GalleryTile
+              key={item.product.id}
+              item={item}
+              onOpen={() => openItem(item, items)}
+              showDetailsLink={source === "database"}
+            />
+          ))}
+        </div>
+      )}
+    </>
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [items, sections, showRows, layout, source, visibleCount, tileWidth, columnWidth]);
+
+  if (isLoading && source === "database") {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="relative overflow-x-clip">
@@ -275,45 +321,7 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
           <p className="py-16 text-center text-muted-foreground">Nothing to show here yet.</p>
         )}
 
-        {items.length > 0 && showRows && (
-          <div className="space-y-7">
-            {sections.map((section) => (
-              <GalleryRow
-                key={section.key}
-                title={section.title}
-                items={source === "folder" ? section.items.slice(0, visibleCount) : section.items}
-                tileWidth={tileWidth}
-                onOpen={(item) => openItem(item, section.items)}
-                onSeeAll={section.categoryId ? () => handleCategorySelect(section.categoryId!) : undefined}
-                showDetailsLink={source === "database"}
-                wrap={source === "folder"}
-              />
-            ))}
-          </div>
-        )}
-
-        {items.length > 0 && !showRows && layout === "masonry" && (
-          <div style={{ columnWidth, columnGap: "0.75rem" }}>
-            {visibleItems.map((item) => (
-              <div key={item.product.id} className="mb-3 break-inside-avoid">
-                <GalleryTile item={item} natural onOpen={() => openItem(item, items)} showDetailsLink={source === "database"} />
-              </div>
-            ))}
-          </div>
-        )}
-
-        {items.length > 0 && !showRows && layout !== "masonry" && (
-          <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${columnWidth}, 1fr))` }}>
-            {visibleItems.map((item) => (
-              <GalleryTile
-                key={item.product.id}
-                item={item}
-                onOpen={() => openItem(item, items)}
-                showDetailsLink={source === "database"}
-              />
-            ))}
-          </div>
-        )}
+        {tiles}
         {hasMoreLocalItems && (
           <div className="flex justify-center">
             <Button variant="outline" onClick={() => setVisibleCount((count) => count + LOCAL_PAGE_SIZE)}>Load more</Button>

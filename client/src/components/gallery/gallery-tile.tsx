@@ -4,6 +4,7 @@ import { Eye, FileImage, FileText, Info } from "lucide-react";
 import { PDFThumbnail } from "@/components/pdf-thumbnail";
 import { VideoThumbnail } from "@/components/gallery/video-thumbnail";
 import { useGalleryThumbnail } from "@/hooks/use-gallery-thumbnail";
+import { useLocalThumbnail } from "@/hooks/use-local-thumbnail";
 import { cn } from "@/lib/utils";
 import type { GalleryItem } from "@/lib/gallery-media";
 
@@ -21,7 +22,8 @@ interface GalleryTileProps {
 export function GalleryTile({ item, onOpen, onHover, natural = false, className, style, showDetailsLink = true }: GalleryTileProps) {
   const [touchActive, setTouchActive] = useState(false);
   const tileRef = useRef<HTMLDivElement>(null);
-  const thumbnail = useGalleryThumbnail(item.thumbUrl, item.fullUrl);
+  const thumbSrc = useLocalThumbnail(item, 480);
+  const thumbnail = useGalleryThumbnail(thumbSrc, item.fullUrl);
   const { product } = item;
   const useNaturalRatio = natural && item.kind === "image" && thumbnail.loaded && !thumbnail.failed;
 
@@ -65,7 +67,7 @@ export function GalleryTile({ item, onOpen, onHover, natural = false, className,
           !useNaturalRatio && "aspect-[4/5]"
         )}
       >
-      {item.kind === "image" && !thumbnail.failed && (
+      {item.kind === "image" && !thumbnail.failed && thumbSrc && (
         <img
           src={thumbnail.src}
           alt={product.name}

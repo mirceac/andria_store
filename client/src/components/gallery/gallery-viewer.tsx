@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronLeft, ChevronRight, Info, RotateCw, X, ZoomIn, ZoomOut } from "lucide-react";
@@ -6,6 +6,7 @@ import { Link } from "wouter";
 import { Document, Page } from "react-pdf";
 import { VideoThumbnail } from "@/components/gallery/video-thumbnail";
 import { PDFThumbnail } from "@/components/pdf-thumbnail";
+import { useLocalThumbnail } from "@/hooks/use-local-thumbnail";
 import { cn } from "@/lib/utils";
 import type { GalleryItem } from "@/lib/gallery-media";
 import { enableHorizontalScroll } from "@/lib/horizontal-scroll";
@@ -59,17 +60,6 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
   const gesture = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ dist: number; zoom: number } | null>(null);
-  const [filmstripEl, setFilmstripEl] = useState<HTMLDivElement | null>(null);
-  const filmstripVirtualizer = useVirtualizer({
-    count: items.length > 1 ? items.length : 0,
-    getScrollElement: () => filmstripEl,
-    estimateSize: () => 56,
-    gap: 8,
-    horizontal: true,
-    overscan: 5,
-    initialRect: { width: 800, height: 56 },
-  });
-
   const go = useCallback(
     (delta: number) => {
       if (index === null) return;
@@ -123,14 +113,6 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
       if (items[i]?.kind === "image") new Image().src = items[i].fullUrl;
     });
   }, [index, items]);
-
-  useEffect(() => {
-    if (filmstripEl && index !== null) filmstripVirtualizer.scrollToIndex(index, { align: "auto" });
-  }, [filmstripEl, filmstripVirtualizer, index]);
-
-  useEffect(() => {
-    return filmstripEl ? enableHorizontalScroll(filmstripEl) : undefined;
-  }, [filmstripEl]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -394,48 +376,77 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
             </div>
           )}
 
-          {items.length > 1 && (
-            <div
-              ref={setFilmstripEl}
-              aria-label="Gallery thumbnails"
-              className="scrollbar-hide z-20 flex shrink-0 overflow-x-auto bg-gradient-to-t from-black/80 to-transparent px-3 py-3 sm:px-4"
-            >
-              <div className="relative h-14 shrink-0" style={{ width: filmstripVirtualizer.getTotalSize() }}>
-              {filmstripVirtualizer.getVirtualItems().map((virtualItem) => {
-                const i = virtualItem.index;
-                const candidate = items[i];
-                return (
-                <button
-                  key={candidate.product.id}
-                  type="button"
-                  data-active={i === index}
-                  aria-label={`Show ${candidate.product.name}${candidate.kind === "video" ? " video" : ""}`}
-                  onClick={() => onIndexChange(i)}
-                  style={{ left: virtualItem.start }}
-                  className={cn(
-                    "absolute top-0 h-14 w-14 overflow-hidden rounded-md ring-2 transition",
-                    i === index ? "opacity-100 ring-white" : "opacity-50 ring-transparent hover:opacity-90"
-                  )}
-                >
-                  {candidate.kind === "video" ? (
-                    <VideoThumbnail key={candidate.fullUrl} src={candidate.fullUrl} />
-                  ) : candidate.kind === "pdf" ? (
-                    <span className="pointer-events-none absolute inset-0 flex items-start justify-center overflow-hidden bg-white">
-                      <PDFThumbnail pdfUrl={candidate.thumbUrl} width={56} height={78} showTryDirect={false} />
-                    </span>
-                  ) : (
-                    <img src={candidate.thumbUrl} alt="" loading="lazy" decoding="async" draggable={false} className="h-full w-full object-cover" />
-                  )}
-                </button>
-                );
-              })}
-              </div>
-            </div>
-          )}
+          {items.length > 1 && <Filmstrip items={items} index={index} onIndexChange={onIndexChange} />}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   );
+}
+
+const Filmstrip = memo(function Filmstrip({ items, index, onIndexChange }: { items: GalleryItem[]; index: number | null; onIndexChange: (index: number) => void }) {
+  const [filmstripEl, setFilmstripEl] = useState<HTMLDivElement | null>(null);
+  const filmstripVirtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => filmstripEl,
+    estimateSize: () => 56,
+    gap: 8,
+    horizontal: true,
+    overscan: 5,
+    initialRect: { width: 800, height: 56 },
+  });
+  const onChange = useRef(onIndexChange);
+  onChange.current = onIndexChange;
+
+  useEffect(() => {
+    if (filmstripEl && index !== null) filmstripVirtualizer.scrollToIndex(index, { align: "auto" });
+  }, [filmstripEl, filmstripVirtualizer, index]);
+
+  useEffect(() => (filmstripEl ? enableHorizontalScroll(filmstripEl) : undefined), [filmstripEl]);
+
+  return (
+    <div
+      ref={setFilmstripEl}
+      aria-label="Gallery thumbnails"
+      className="scrollbar-hide z-20 flex shrink-0 overflow-x-auto bg-gradient-to-t from-black/80 to-transparent px-3 py-3 sm:px-4"
+    >
+      <div className="relative h-14 shrink-0" style={{ width: filmstripVirtualizer.getTotalSize() }}>
+        {filmstripVirtualizer.getVirtualItems().map((virtualItem) => {
+          const i = virtualItem.index;
+          const candidate = items[i];
+          return (
+            <button
+              key={candidate.product.id}
+              type="button"
+              data-active={i === index}
+              aria-label={`Show ${candidate.product.name}${candidate.kind === "video" ? " video" : ""}`}
+              onClick={() => onChange.current(i)}
+              style={{ left: virtualItem.start }}
+              className={cn(
+                "absolute top-0 h-14 w-14 overflow-hidden rounded-md ring-2 transition",
+                i === index ? "opacity-100 ring-white" : "opacity-50 ring-transparent hover:opacity-90"
+              )}
+            >
+              {candidate.kind === "video" ? (
+                <VideoThumbnail key={candidate.fullUrl} src={candidate.fullUrl} />
+              ) : candidate.kind === "pdf" ? (
+                <span className="pointer-events-none absolute inset-0 flex items-start justify-center overflow-hidden bg-white">
+                  <PDFThumbnail pdfUrl={candidate.thumbUrl} width={56} height={78} showTryDirect={false} />
+                </span>
+              ) : (
+                <FilmstripImage item={candidate} />
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+});
+
+function FilmstripImage({ item }: { item: GalleryItem }) {
+  const src = useLocalThumbnail(item, 112);
+  if (!src) return null;
+  return <img src={src} alt="" loading="lazy" decoding="async" draggable={false} className="h-full w-full object-cover" />;
 }
 
 function ViewerButton({
