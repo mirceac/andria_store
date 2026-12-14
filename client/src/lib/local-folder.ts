@@ -19,7 +19,7 @@ export type LocalFolderContents = { categories: Category[]; files: LocalFile[] }
 function mediaKind(file: File): GalleryMediaKind | null {
   if (file.type.startsWith("image/") || /\.(avif|bmp|gif|jpe?g|png|svg|webp)$/i.test(file.name)) return "image";
   if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) return "pdf";
-  if (/\.(mp4|m4v|webm|mov|ogv|ogg)$/i.test(file.name)) return "video";
+  if (/\.(mp4|m4v|webm|mov|ogv|ogg|avi|mkv|wmv|mpe?g|3gp)$/i.test(file.name)) return "video";
   return null;
 }
 
