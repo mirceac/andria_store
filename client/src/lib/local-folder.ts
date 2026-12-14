@@ -23,25 +23,48 @@ function mediaKind(file: File): GalleryMediaKind | null {
   return null;
 }
 
-export async function readLocalFolder(root: LocalDirectoryHandle): Promise<LocalFolderContents> {
+const FILE_BATCH = 100;
+
+export type LocalFolderProgress = { done: number; total: number };
+export type LocalFolderBatch = { categories: Category[]; files: LocalFile[]; progress: LocalFolderProgress };
+
+// Lists every entry first (cheap) so the total is known, then opens files in batches and reports each one
+export async function readLocalFolder(
+  root: LocalDirectoryHandle,
+  onBatch?: (batch: LocalFolderBatch) => void,
+  isCancelled: () => boolean = () => false,
+): Promise<LocalFolderContents> {
   const categories: Category[] = [];
   const files: LocalFile[] = [];
+  const pending: Array<{ handle: LocalFileHandle; categoryId: number | null }> = [];
 
   async function visit(directory: LocalDirectoryHandle, parentId: number | null) {
     for await (const entry of directory.values()) {
+      if (isCancelled()) return;
       if (entry.kind === "directory") {
         const id = categories.length + 1;
         categories.push({ id, name: entry.name, parent_id: parentId, description: null, created_at: "" });
         await visit(entry, id);
       } else if (entry.kind === "file") {
-        const file = await entry.getFile();
-        const kind = mediaKind(file);
-        if (kind) files.push({ file, categoryId: parentId, kind });
+        pending.push({ handle: entry, categoryId: parentId });
       }
     }
   }
 
   await visit(root, null);
+
+  for (let start = 0; start < pending.length && !isCancelled(); start += FILE_BATCH) {
+    const slice = pending.slice(start, start + FILE_BATCH);
+    const opened = await Promise.all(slice.map(async ({ handle, categoryId }) => {
+      const file = await handle.getFile();
+      const kind = mediaKind(file);
+      return kind ? { file, categoryId, kind } : null;
+    }));
+    const batch = opened.filter((entry): entry is LocalFile => entry !== null);
+    files.push(...batch);
+    onBatch?.({ categories, files: batch, progress: { done: Math.min(start + FILE_BATCH, pending.length), total: pending.length } });
+  }
+
   return { categories, files };
 }
 
@@ -71,13 +94,14 @@ export function readSelectedFiles(selected: File[]): { name: string; contents: L
   return { name, contents: { categories, files } };
 }
 
-export function makeLocalGalleryItems(contents: LocalFolderContents, userId: number): GalleryItem[] {
+// `firstId` keeps ids unique when items are created in later batches
+export function makeLocalGalleryItems(contents: { files: LocalFile[] }, userId: number, firstId = 1): GalleryItem[] {
   const items: GalleryItem[] = [];
   try {
     contents.files.forEach(({ file, categoryId, kind }, index) => {
       const url = URL.createObjectURL(file);
       const product: SelectProduct = {
-        id: index + 1, name: file.name, description: null, price: "0", stock: 0,
+        id: firstId + index, name: file.name, description: null, price: "0", stock: 0,
         category_id: categoryId, user_id: userId, is_public: false,
         image_file: null, image_data: null, pdf_file: null, pdf_data: null, storage_url: null,
         has_physical_variant: false, physical_price: null, hidden: false,

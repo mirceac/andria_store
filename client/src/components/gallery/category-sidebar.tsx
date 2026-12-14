@@ -58,7 +58,7 @@ export function CategorySidebar({ open, onClose, categories, selectedCategoryId,
               <div className={cn("h-1.5 w-1.5 rounded-full", isSelected ? "bg-primary" : "bg-muted-foreground/60")} />
             </div>
           )}
-          <span className={cn("min-w-0 break-words text-sm font-medium leading-snug", isSelected ? "text-foreground" : "text-muted-foreground")}>
+          <span className={cn("whitespace-nowrap pr-2 text-sm font-medium leading-snug", isSelected ? "text-foreground" : "text-muted-foreground")}>
             {category.name}
           </span>
         </div>
@@ -83,12 +83,12 @@ export function CategorySidebar({ open, onClose, categories, selectedCategoryId,
 
       <div
         className={cn(
-          "fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-0 top-16 z-[60] w-80 max-w-[88vw] overflow-y-auto overflow-x-hidden border-r border-border bg-chrome shadow-xl transition-transform duration-300 md:bottom-0 md:left-16",
+          "fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-0 top-16 z-[60] flex w-80 max-w-[88vw] flex-col overflow-hidden border-r border-border bg-chrome shadow-xl transition-transform duration-300 md:bottom-0 md:left-16",
           open ? "translate-x-0" : "-translate-x-full md:-translate-x-[calc(100%+4rem)]"
         )}
       >
-        <div className="p-5">
-          <div className="mb-4 flex items-center justify-between">
+        <div className="shrink-0 px-5 pb-3 pt-5">
+          <div className="flex items-center justify-between">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary/80">Browse</p>
               <h2 className="font-serif text-xl text-foreground">Categories</h2>
@@ -97,8 +97,10 @@ export function CategorySidebar({ open, onClose, categories, selectedCategoryId,
               <X className="h-4 w-4" />
             </Button>
           </div>
+        </div>
 
-          <div className="space-y-1">
+        <div className="min-h-0 flex-1 overflow-auto overscroll-contain px-5 pb-5">
+          <div className="w-max min-w-full space-y-1">
             <div
               className={cn(
                 "flex h-9 cursor-pointer items-center rounded-md border px-2 transition-all duration-200 hover:bg-muted active:bg-muted/80",

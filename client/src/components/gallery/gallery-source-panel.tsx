@@ -5,8 +5,12 @@ import { cn } from "@/lib/utils";
 
 export function folderStatus(local: ReturnType<typeof useGallerySource>["local"]) {
   if (local.error) return `Could not read folder: ${local.error}`;
-  if (local.loading) return "Reading folder...";
-  if (local.folder) return `${local.folder.name} · stays in this browser; ${local.folder.handle ? "refresh" : "select again"} to see changes`;
+  if (local.loading) {
+    return local.progress
+      ? `Reading folder... ${Math.round((local.progress.done / Math.max(local.progress.total, 1)) * 100)}% (${local.progress.done} of ${local.progress.total} files)`
+      : "Scanning folder...";
+  }
+  if (local.folder) return local.folder.name;
   if (!local.supported) return "Folder selection isn't available in this browser. Choose photos or files instead; nothing is uploaded.";
   return "Choose a folder or select photos and files. Nothing is uploaded.";
 }

@@ -104,7 +104,7 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
   useEffect(() => {
     setFeaturedItemId(null);
     setVisibleCount(LOCAL_PAGE_SIZE);
-  }, [selectedCategoryId, search, sort, source, local.folder]);
+  }, [selectedCategoryId, search, sort, source, local.folder?.id]);
 
   // A different source or folder means the old category and open viewer no longer apply
   const sourceMounted = useRef(false);
@@ -112,7 +112,7 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
     if (!sourceMounted.current) { sourceMounted.current = true; return; }
     setSelectedCategoryId(null);
     setViewer(null);
-  }, [source, local.folder]);
+  }, [source, local.folder?.id]);
 
   const items = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -272,7 +272,7 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
       />
 
       <div className="flex flex-col gap-5 px-3 py-3 md:p-4" onContextMenu={(e) => e.preventDefault()}>
-        {source === "folder" && (
+        {source === "folder" && (local.error || !local.folder) && (
           <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground" role={local.error ? "alert" : undefined}>
             <FolderOpen className="h-4 w-4 flex-shrink-0 text-primary" />
             <span className="min-w-0 flex-1">{folderStatus(local)}</span>

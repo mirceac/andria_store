@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
+import { enableHorizontalScroll } from "@/lib/horizontal-scroll";
 
 type Category = {
   id: number;
@@ -30,7 +31,25 @@ const chip = (active: boolean) =>
       : "border-primary/20 bg-white/70 text-foreground hover:border-primary/50 hover:bg-white dark:bg-card/70 dark:hover:bg-card"
   );
 
-const rowClass = "flex gap-2 overflow-x-auto scrollbar-hide";
+const rowClass = "flex gap-2 overflow-x-auto scrollbar-hide pr-8 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]";
+
+// Wheel and drag scrolling for desktop; the active chip is kept in view
+function ScrollRow({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => (ref.current ? enableHorizontalScroll(ref.current) : undefined), []);
+  useEffect(() => {
+    const row = ref.current;
+    const active = row?.querySelector<HTMLElement>("[data-active=true]");
+    if (!row || !active) return;
+    const left = active.offsetLeft - row.offsetLeft;
+    if (left < row.scrollLeft || left + active.offsetWidth > row.scrollLeft + row.clientWidth) {
+      row.scrollTo({ left: Math.max(0, left - 16) });
+    }
+  });
+
+  return <div ref={ref} className={className} {...props}>{children}</div>;
+}
 
 // Category quick-filter shown under the navbar on the home page.
 // The home page owns the selection; it is synced through window events.
@@ -82,25 +101,27 @@ export default function CategoryStrip() {
           A considered collection
         </p>
         <div className="min-w-0 flex-1 space-y-2">
-          <div className={rowClass} role="tablist" aria-label="Categories">
-            <button type="button" className={chip(selectedId === null)} onClick={() => select(null)}>
+          <ScrollRow className={rowClass} role="tablist" aria-label="Categories">
+            <button type="button" data-active={selectedId === null} className={chip(selectedId === null)} onClick={() => select(null)}>
               All
             </button>
             {roots.map((root) => (
               <button
                 key={root.id}
                 type="button"
+                data-active={activeRoot?.id === root.id}
                 className={chip(activeRoot?.id === root.id)}
                 onClick={() => select(root.id)}
               >
                 {root.name}
               </button>
             ))}
-          </div>
+          </ScrollRow>
           {activeRoot && activeRoot.children.length > 0 && (
-            <div className={cn(rowClass, "border-t border-primary/10 pt-2")}>
+            <ScrollRow className={cn(rowClass, "border-t border-primary/10 pt-2")}>
               <button
                 type="button"
+                data-active={selectedId === activeRoot.id}
                 className={chip(selectedId === activeRoot.id)}
                 onClick={() => select(activeRoot.id)}
               >
@@ -110,13 +131,14 @@ export default function CategoryStrip() {
                 <button
                   key={child.id}
                   type="button"
+                  data-active={path.some((p) => p.id === child.id)}
                   className={chip(path.some((p) => p.id === child.id))}
                   onClick={() => select(child.id)}
                 >
                   {child.name}
                 </button>
               ))}
-            </div>
+            </ScrollRow>
           )}
         </div>
       </div>

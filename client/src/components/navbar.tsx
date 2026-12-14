@@ -52,10 +52,12 @@ export default function Navbar({ galleryPrefs, theme, onThemeChange }: {
   const { user, logoutMutation } = useAuth();
   const { items } = useCart();
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
-  const { source } = useGallerySource();
+  const { source, local } = useGallerySource();
   const headerRef = useRef<HTMLElement>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const showSearchToggle = location === "/" && isMobile;
+  const showProgress = location === "/" && source === "folder" && local.loading;
+  const percent = local.progress ? Math.round((local.progress.done / Math.max(local.progress.total, 1)) * 100) : null;
 
   // Lets sticky page content sit directly below the header, whatever its height
   useEffect(() => {
@@ -133,9 +135,27 @@ export default function Navbar({ galleryPrefs, theme, onThemeChange }: {
                 <h1 className="text-xs sm:text-xl md:text-2xl font-light tracking-tight sm:tracking-wider text-foreground group-hover:text-primary transition-colors uppercase" style={{ fontFamily: 'Georgia, serif' }}>Architecture</h1>
                 <p className="text-[9px] sm:text-xs md:text-sm tracking-tight sm:tracking-widest text-muted-foreground italic" style={{ fontFamily: 'Georgia, serif' }}>gallery & design</p>
               </div>
+              {showProgress && (
+                <span role="status" className="absolute bottom-2 right-2 z-10 text-[10px] font-medium tabular-nums text-primary md:hidden">
+                  {percent === null ? "Scanning…" : `${percent}%`}
+                </span>
+              )}
             </div>
           </Link>
         </div>
+
+        {showProgress && (
+          <div role="status" className="hidden min-w-0 flex-1 items-center gap-2 pl-5 pr-4 md:flex">
+            <span className="text-2xl font-semibold tabular-nums text-primary lg:text-3xl">
+              {percent === null ? "Scanning…" : `${percent}%`}
+            </span>
+            {local.progress && (
+              <span className="hidden truncate text-xs text-muted-foreground xl:inline">
+                {local.progress.done} / {local.progress.total} files
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Right Side: Search + Sort + Profile - Absolutely positioned to always stay in same place */}
         <div className="absolute right-2 sm:right-2 flex items-center justify-end gap-0.5 sm:gap-2 flex-shrink-0">
@@ -316,6 +336,21 @@ export default function Navbar({ galleryPrefs, theme, onThemeChange }: {
             <Button variant="ghost" aria-label="Close search" onClick={() => setSearchOpen(false)} className={`${buttonClasses} h-10 w-10 flex-shrink-0 p-0`}>
               <X className="h-5 w-5" />
             </Button>
+          </div>
+        )}
+        {showProgress && (
+          <div
+            className="absolute inset-x-0 bottom-0 z-30 h-1 bg-muted"
+            role="progressbar"
+            aria-label="Reading folder"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent ?? undefined}
+          >
+            <div
+              className={percent === null ? "h-full w-1/3 animate-pulse bg-primary" : "h-full bg-primary transition-[width]"}
+              style={percent === null ? undefined : { width: `${percent}%` }}
+            />
           </div>
         )}
       </div>
