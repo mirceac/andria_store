@@ -102,6 +102,56 @@ it("lets phones select photos without a directory picker and replace the selecti
   await waitFor(() => expect(revoke).toHaveBeenCalledWith("blob:phone.jpg"));
 });
 
+it("batches large local galleries while keeping every file in the viewer", async () => {
+  auth.user = { id: 7 };
+  class MockURL extends URL {
+    static createObjectURL = vi.fn((file: Blob) => `blob:${(file as File).name}`);
+    static revokeObjectURL = vi.fn();
+  }
+  vi.stubGlobal("URL", MockURL);
+  render(page());
+  fireEvent.click(screen.getByRole("button", { name: "Local folder" }));
+  const input = screen.getByLabelText("Select photos or files", { selector: "input" });
+  const files = Array.from({ length: 65 }, (_, index) =>
+    new File(["image"], `file-${String(index).padStart(3, "0")}.jpg`, { type: "image/jpeg" })
+  );
+  fireEvent.change(input, { target: { files } });
+  expect(await screen.findByRole("button", { name: "Load more" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "View file-064.jpg" })).toBeNull();
+  fireEvent.click(screen.getAllByRole("button", { name: "View file-000.jpg" })[0]);
+  expect(screen.getByTestId("viewer").textContent).toContain("file-064.jpg");
+  fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+  expect(screen.getAllByRole("button", { name: "View file-064.jpg" }).length).toBeGreaterThan(0);
+  expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+});
+
+it("wraps local folder sections into a grid in rows layout", async () => {
+  auth.user = { id: 7 };
+  class MockURL extends URL {
+    static createObjectURL = vi.fn((file: Blob) => `blob:${(file as File).name}`);
+    static revokeObjectURL = vi.fn();
+  }
+  vi.stubGlobal("URL", MockURL);
+  render(
+    <GallerySourceProvider>
+      <GallerySourcePanel />
+      <HomePage galleryPrefs={{ ...prefs, layout: "rows" }} />
+    </GallerySourceProvider>
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Local folder" }));
+  const input = screen.getByLabelText("Select photos or files", { selector: "input" });
+  const files = Array.from({ length: 65 }, (_, index) =>
+    new File(["image"], `file-${String(index).padStart(3, "0")}.jpg`, { type: "image/jpeg" })
+  );
+  fireEvent.change(input, { target: { files } });
+  const section = (await screen.findByRole("heading", { name: "More" })).closest("section")!;
+  const grid = section.querySelector(".grid")!;
+  expect(grid.children).toHaveLength(60);
+  expect((grid as HTMLElement).style.gridTemplateColumns).toContain("auto-fill");
+  fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+  expect(grid.children).toHaveLength(65);
+});
+
 it("uses the folder input when the directory picker API is unavailable", async () => {
   auth.user = { id: 7 };
   const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "webkitdirectory");

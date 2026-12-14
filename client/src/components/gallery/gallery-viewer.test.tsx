@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useState, type ReactNode } from "react";
 import type { GalleryItem } from "@/lib/gallery-media";
@@ -22,10 +22,10 @@ vi.mock("react-pdf", () => ({
 }));
 
 beforeEach(() => {
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it("hides an already-open details panel when switching to local items", () => {
   const item: GalleryItem = {
@@ -82,4 +82,45 @@ it("views PDFs in the gallery, navigates pages and media, and resets the documen
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getByTestId("pdf-source")).not.toBe(failedDocument);
   expect(screen.getByTestId("pdf-source").textContent).toBe("blob:pdf");
+});
+
+it("keeps large filmstrips bounded while scrolling and selecting distant items", async () => {
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(640);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(80);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(640);
+  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(320000);
+  Object.defineProperty(HTMLElement.prototype, "scrollTo", {
+    configurable: true,
+    value(this: HTMLElement, options: ScrollToOptions) { this.scrollLeft = options.left ?? 0; },
+  });
+  const items = Array.from({ length: 5000 }, (_, index) => ({
+    kind: "image", product: { id: index + 1, name: `Image ${index}` },
+    thumbUrl: `blob:${index}`, fullUrl: `blob:${index}`, isPrivate: true,
+  } as GalleryItem));
+  function Viewer({ initialIndex = 0 }: { initialIndex?: number }) {
+    const [index, setIndex] = useState<number | null>(initialIndex);
+    return <GalleryViewer items={items} index={index} onIndexChange={setIndex} onClose={() => setIndex(null)} />;
+  }
+  const view = render(<Viewer />);
+  const strip = screen.getByLabelText("Gallery thumbnails");
+  expect(within(strip).getAllByRole("button").length).toBeLessThan(30);
+  expect(within(strip).queryByRole("button", { name: "Show Image 500" })).toBeNull();
+  strip.scrollLeft = 500 * 64;
+  fireEvent.scroll(strip);
+  await waitFor(() => expect(within(strip).getByRole("button", { name: "Show Image 500" })).toBeTruthy());
+  expect(within(strip).getAllByRole("button").length).toBeLessThan(30);
+  fireEvent.click(within(strip).getByRole("button", { name: "Show Image 500" }));
+  expect(screen.getByRole("img", { name: "Image 500" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Next item" }));
+  expect(screen.getByRole("img", { name: "Image 501" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Previous item" }));
+  expect(screen.getByRole("img", { name: "Image 500" })).toBeTruthy();
+  view.unmount();
+  render(<Viewer initialIndex={3000} />);
+  const reopenedStrip = screen.getByLabelText("Gallery thumbnails");
+  expect(reopenedStrip.scrollLeft).toBeGreaterThan(0);
+  fireEvent.scroll(reopenedStrip);
+  await waitFor(() => expect(within(reopenedStrip).getByRole("button", { name: "Show Image 3000" })).toBeTruthy());
+  expect(within(reopenedStrip).getAllByRole("button").length).toBeLessThan(30);
+  Reflect.deleteProperty(HTMLElement.prototype, "scrollTo");
 });

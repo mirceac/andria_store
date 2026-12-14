@@ -11,15 +11,16 @@ interface GalleryRowProps {
   onHover?: (item: GalleryItem) => void;
   onSeeAll?: () => void;
   showDetailsLink?: boolean;
+  wrap?: boolean;
 }
 
-export function GalleryRow({ title, items, tileWidth, onOpen, onHover, onSeeAll, showDetailsLink = true }: GalleryRowProps) {
+export function GalleryRow({ title, items, tileWidth, onOpen, onHover, onSeeAll, showDetailsLink = true, wrap = false }: GalleryRowProps) {
   const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = scroller.current;
-    return el ? enableHorizontalScroll(el) : undefined;
-  }, []);
+    return el && !wrap ? enableHorizontalScroll(el) : undefined;
+  }, [wrap]);
 
   return (
     <section className="group/row">
@@ -35,10 +36,11 @@ export function GalleryRow({ title, items, tileWidth, onOpen, onHover, onSeeAll,
       <div className="relative">
         <div
           ref={scroller}
-          className="scrollbar-hide -my-3 flex snap-x gap-3 overflow-x-auto px-1 py-3"
+          className={wrap ? "grid gap-3" : "scrollbar-hide -my-3 flex snap-x gap-3 overflow-x-auto px-1 py-3"}
+          style={wrap ? { gridTemplateColumns: `repeat(auto-fill, minmax(min(${tileWidth}px, 44vw), 1fr))` } : undefined}
         >
           {items.map((item) => (
-            <div key={item.product.id} className="shrink-0 snap-start" style={{ width: `min(${tileWidth}px, 44vw)` }}>
+            <div key={item.product.id} className={wrap ? undefined : "shrink-0 snap-start"} style={wrap ? undefined : { width: `min(${tileWidth}px, 44vw)` }}>
               <GalleryTile item={item} onOpen={() => onOpen(item)} onHover={onHover} showDetailsLink={showDetailsLink} />
             </div>
           ))}

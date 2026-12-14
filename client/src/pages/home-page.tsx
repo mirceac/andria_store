@@ -20,6 +20,7 @@ import { canViewInGallery, getGalleryItem, type GalleryItem } from "@/lib/galler
 import { hasPhysicalVariant } from "@/lib/product-variants";
 
 type Section = { key: string; title: string; items: GalleryItem[]; categoryId?: number };
+const LOCAL_PAGE_SIZE = 60;
 
 const createdAt = (item: GalleryItem) => (item.product.created_at ? new Date(item.product.created_at).getTime() : 0);
 
@@ -44,6 +45,7 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [viewer, setViewer] = useState<{ items: GalleryItem[]; index: number } | null>(null);
   const [featuredItemId, setFeaturedItemId] = useState<number | null>(null);
+  const [visibleCount, setVisibleCount] = useState(LOCAL_PAGE_SIZE);
 
   useEffect(() => {
     const categoryId = parseInt(new URLSearchParams(window.location.search).get("category") ?? "", 10);
@@ -101,6 +103,7 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
 
   useEffect(() => {
     setFeaturedItemId(null);
+    setVisibleCount(LOCAL_PAGE_SIZE);
   }, [selectedCategoryId, search, sort, source, local.folder]);
 
   // A different source or folder means the old category and open viewer no longer apply
@@ -207,6 +210,10 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
   const tileWidth = GALLERY_SIZE_PX[size];
   const showRows = layout === "rows" && !search.trim() && sections.length > 1;
   const columnWidth = `min(${tileWidth}px, 44vw)`;
+  const visibleItems = source === "folder" ? items.slice(0, visibleCount) : items;
+  const hasMoreLocalItems = source === "folder" && (showRows
+    ? sections.some((section) => section.items.length > visibleCount)
+    : items.length > visibleCount);
 
   return (
     <div className="relative overflow-x-clip">
@@ -274,11 +281,12 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
               <GalleryRow
                 key={section.key}
                 title={section.title}
-                items={section.items}
+                items={source === "folder" ? section.items.slice(0, visibleCount) : section.items}
                 tileWidth={tileWidth}
                 onOpen={(item) => openItem(item, section.items)}
                 onSeeAll={section.categoryId ? () => handleCategorySelect(section.categoryId!) : undefined}
                 showDetailsLink={source === "database"}
+                wrap={source === "folder"}
               />
             ))}
           </div>
@@ -286,7 +294,7 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
 
         {items.length > 0 && !showRows && layout === "masonry" && (
           <div style={{ columnWidth, columnGap: "0.75rem" }}>
-            {items.map((item) => (
+            {visibleItems.map((item) => (
               <div key={item.product.id} className="mb-3 break-inside-avoid">
                 <GalleryTile item={item} natural onOpen={() => openItem(item, items)} showDetailsLink={source === "database"} />
               </div>
@@ -296,7 +304,7 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
 
         {items.length > 0 && !showRows && layout !== "masonry" && (
           <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${columnWidth}, 1fr))` }}>
-            {items.map((item) => (
+            {visibleItems.map((item) => (
               <GalleryTile
                 key={item.product.id}
                 item={item}
@@ -304,6 +312,11 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
                 showDetailsLink={source === "database"}
               />
             ))}
+          </div>
+        )}
+        {hasMoreLocalItems && (
+          <div className="flex justify-center">
+            <Button variant="outline" onClick={() => setVisibleCount((count) => count + LOCAL_PAGE_SIZE)}>Load more</Button>
           </div>
         )}
       </div>

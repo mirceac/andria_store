@@ -4,6 +4,7 @@ import { Loader2, FileText, RefreshCw, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { initPdfWorker } from "@/lib/pdf-worker";
 import { useStorageCache } from "@/hooks/use-storage-cache";
+import { useNearViewport } from "@/hooks/use-near-viewport";
 
 interface PDFThumbnailProps {
   pdfUrl: string;
@@ -22,6 +23,7 @@ export function PDFThumbnail({
   className,
   showTryDirect = true, // Default to true for backward compatibility
 }: PDFThumbnailProps) {
+  const { ref, visible } = useNearViewport();
   // Check if this is an external URL (not from our domain)
   const isExternalUrl = useMemo(() => {
     if (!pdfUrl || pdfUrl.startsWith("blob:")) return false;
@@ -61,11 +63,12 @@ export function PDFThumbnail({
 
   // Initialize the PDF worker
   useEffect(() => {
-    initPdfWorker();
-  }, []);
+    if (visible) initPdfWorker();
+  }, [visible]);
 
   // Single effect to handle loading state and timeout
   useEffect(() => {
+    if (!visible) return;
     if (!currentUrl) {
       setError("No PDF available");
       setIsLoading(false);
@@ -94,7 +97,7 @@ export function PDFThumbnail({
         clearTimeout(timeoutRef.current);
       }
     };
-  }, [currentUrl]);
+  }, [currentUrl, visible]);
 
   const handleRetry = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -104,6 +107,7 @@ export function PDFThumbnail({
 
   return (
     <div 
+      ref={ref}
       className={cn(
         "relative bg-white dark:bg-card border border-gray-200 dark:border-border rounded overflow-hidden cursor-pointer hover:shadow-md transition-shadow flex items-center justify-center group",
         className
@@ -111,7 +115,7 @@ export function PDFThumbnail({
       style={{ width: `${width}px`, height: `${height}px` }}
       onClick={onClick}
     >
-      {isLoading && !error && (
+      {visible && isLoading && !error && (
         <div className="absolute inset-0 flex items-center justify-center bg-gray-50 dark:bg-muted">
           <Loader2 className="h-6 w-6 animate-spin" />
         </div>
@@ -160,7 +164,7 @@ export function PDFThumbnail({
           )}
         </div>
       )}
-      {currentUrl && (
+      {visible && currentUrl && (
         <div key={`pdf-${retryCount}`} className="w-full h-full flex items-center justify-center overflow-hidden">
           <div className="transform scale-100 origin-center max-w-full max-h-full">
             <Document

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronLeft, ChevronRight, Info, RotateCw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { Link } from "wouter";
 import { Document, Page } from "react-pdf";
@@ -58,12 +59,16 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
   const gesture = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ dist: number; zoom: number } | null>(null);
-  const filmstrip = useRef<HTMLDivElement | null>(null);
   const [filmstripEl, setFilmstripEl] = useState<HTMLDivElement | null>(null);
-  const filmstripRef = useCallback((el: HTMLDivElement | null) => {
-    filmstrip.current = el;
-    setFilmstripEl(el);
-  }, []);
+  const filmstripVirtualizer = useVirtualizer({
+    count: items.length > 1 ? items.length : 0,
+    getScrollElement: () => filmstripEl,
+    estimateSize: () => 56,
+    gap: 8,
+    horizontal: true,
+    overscan: 5,
+    initialRect: { width: 800, height: 56 },
+  });
 
   const go = useCallback(
     (delta: number) => {
@@ -120,10 +125,8 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
   }, [index, items]);
 
   useEffect(() => {
-    filmstrip.current
-      ?.querySelector<HTMLElement>("[data-active='true']")
-      ?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
-  }, [index]);
+    if (filmstripEl && index !== null) filmstripVirtualizer.scrollToIndex(index, { align: "auto" });
+  }, [filmstripEl, filmstripVirtualizer, index]);
 
   useEffect(() => {
     return filmstripEl ? enableHorizontalScroll(filmstripEl) : undefined;
@@ -178,8 +181,6 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
     const dy = e.clientY - start.y;
     if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
   };
-
-  const filmstripItems = useMemo(() => (items.length > 1 ? items : []), [items]);
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(next) => !next && onClose()}>
@@ -393,20 +394,26 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
             </div>
           )}
 
-          {filmstripItems.length > 0 && (
+          {items.length > 1 && (
             <div
-              ref={filmstripRef}
-              className="scrollbar-hide z-20 flex shrink-0 gap-2 overflow-x-auto bg-gradient-to-t from-black/80 to-transparent px-3 py-3 sm:px-4"
+              ref={setFilmstripEl}
+              aria-label="Gallery thumbnails"
+              className="scrollbar-hide z-20 flex shrink-0 overflow-x-auto bg-gradient-to-t from-black/80 to-transparent px-3 py-3 sm:px-4"
             >
-              {filmstripItems.map((candidate, i) => (
+              <div className="relative h-14 shrink-0" style={{ width: filmstripVirtualizer.getTotalSize() }}>
+              {filmstripVirtualizer.getVirtualItems().map((virtualItem) => {
+                const i = virtualItem.index;
+                const candidate = items[i];
+                return (
                 <button
                   key={candidate.product.id}
                   type="button"
                   data-active={i === index}
                   aria-label={`Show ${candidate.product.name}${candidate.kind === "video" ? " video" : ""}`}
                   onClick={() => onIndexChange(i)}
+                  style={{ left: virtualItem.start }}
                   className={cn(
-                    "relative h-14 w-14 shrink-0 overflow-hidden rounded-md ring-2 transition",
+                    "absolute top-0 h-14 w-14 overflow-hidden rounded-md ring-2 transition",
                     i === index ? "opacity-100 ring-white" : "opacity-50 ring-transparent hover:opacity-90"
                   )}
                 >
@@ -420,7 +427,9 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
                     <img src={candidate.thumbUrl} alt="" loading="lazy" decoding="async" draggable={false} className="h-full w-full object-cover" />
                   )}
                 </button>
-              ))}
+                );
+              })}
+              </div>
             </div>
           )}
         </DialogPrimitive.Content>
