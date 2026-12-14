@@ -99,7 +99,9 @@ export function makeLocalGalleryItems(contents: { files: LocalFile[] }, userId: 
   const items: GalleryItem[] = [];
   try {
     contents.files.forEach(({ file, categoryId, kind }, index) => {
-      const url = URL.createObjectURL(file);
+      // Browsers often refuse blobs typed video/quicktime even when the H.264 stream is playable
+      const source = kind === "video" && /\.(mov|m4v)$/i.test(file.name) ? new Blob([file], { type: "video/mp4" }) : file;
+      const url = URL.createObjectURL(source);
       const product: SelectProduct = {
         id: firstId + index, name: file.name, description: null, price: "0", stock: 0,
         category_id: categoryId, user_id: userId, is_public: false,

@@ -309,7 +309,12 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
             )}
             {failed && (
               <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/70" onPointerDown={(event) => event.stopPropagation()}>
-                <span>Failed to load media</span>
+                <span>{item?.kind === "video" ? "This video can't be played by the browser (its codec may be unsupported, e.g. HEVC or ProRes)" : "Failed to load media"}</span>
+                {item?.kind === "video" && item.fullUrl.startsWith("blob:") && (
+                  <a href={item.fullUrl} download={item.product.name} className="rounded-md bg-white px-3 py-2 text-sm font-semibold text-black">
+                    Save to open in your media player
+                  </a>
+                )}
                 {item?.kind === "pdf" && (
                   <button type="button" className="rounded-md bg-white px-3 py-2 text-sm font-semibold text-black" onClick={() => {
                     setFailed(false); setLoaded(false); setPageNumber(1); setPageCount(0); setPageSize(null);
