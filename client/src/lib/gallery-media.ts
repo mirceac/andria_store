@@ -19,10 +19,20 @@ export type GalleryItem = {
   fullUrl: string;
   // Private (portfolio) items are shown without the copyright watermark
   isPrivate: boolean;
+  localFile?: File;
 };
 
-const looksLikePdf = (url: string) =>
-  /\.pdf(\?|$)/i.test(url) || url.includes("pdf") || url.includes("document");
+const looksLikePdf = (url: string) => {
+  try {
+    const parsed = new URL(url, window.location.origin);
+    if (parsed.hostname === "firebasestorage.googleapis.com") {
+      return /\.pdf$/i.test(decodeURIComponent(parsed.pathname));
+    }
+  } catch {
+    // Keep the existing fallback for non-URL strings.
+  }
+  return /\.pdf(\?|$)/i.test(url) || url.includes("pdf") || url.includes("document");
+};
 
 const looksLikeVideo = (url: string) => {
   try {

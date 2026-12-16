@@ -29,6 +29,9 @@ vi.mock("@/contexts/search-context", () => ({ useSearch: () => ({ search: "" }) 
 vi.mock("@/contexts/sort-context", () => ({ useSort: () => ({ sort: "name" }) }));
 vi.mock("@/components/gallery/category-sidebar", () => ({ CategorySidebar: () => null }));
 vi.mock("@/components/pdf-thumbnail", () => ({ PDFThumbnail: () => null }));
+vi.mock("@/components/gallery/firebase-export-dialog", () => ({
+  FirebaseExportDialog: ({ file }: { file: File }) => <div data-testid="export-dialog">{file.name}</div>,
+}));
 vi.mock("@/components/gallery/gallery-viewer", () => ({
   GalleryViewer: ({ items, index }: { items: GalleryItem[]; index: number | null }) =>
     index === null ? null : <div data-testid="viewer">{items[index]?.product.name}: {items.map((item) => item.product.name).join(", ")}</div>,
@@ -59,6 +62,47 @@ it("opens a local PDF in the same mixed-media viewer as images", async () => {
   const buttons = await screen.findAllByRole("button", { name: "View plan.pdf" });
   fireEvent.click(buttons[buttons.length - 1]);
   expect(screen.getByTestId("viewer").textContent).toBe("plan.pdf: photo.png, plan.pdf");
+});
+
+it("offers export beside View only for local images", async () => {
+  auth.user = { id: 7 };
+  class MockURL extends URL {
+    static createObjectURL = vi.fn(() => "blob:photo");
+    static revokeObjectURL = vi.fn();
+  }
+  vi.stubGlobal("URL", MockURL);
+  render(page());
+  expect(screen.queryByRole("button", { name: /export.*firebase/i })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Local folder" }));
+  fireEvent.change(screen.getByLabelText("Select photos or files", { selector: "input" }), {
+    target: { files: [
+      new File(["image"], "photo.png", { type: "image/png", lastModified: 200 }),
+      new File(["pdf"], "plan.pdf", { type: "application/pdf", lastModified: 100 }),
+    ] },
+  });
+  const featuredExport = await screen.findByRole("button", { name: "Export image to Firebase" });
+  expect(featuredExport.previousElementSibling).toBe(screen.getByRole("button", { name: "View" }));
+  const tileExport = screen.getByRole("button", { name: "Export photo.png to Firebase" });
+  expect(tileExport.previousElementSibling?.getAttribute("title")).toBe("View");
+  expect(screen.queryByRole("button", { name: "Export plan.pdf to Firebase" })).toBeNull();
+  fireEvent.click(tileExport);
+  expect(screen.getByTestId("export-dialog").textContent).toBe("photo.png");
+});
+
+it("exports the featured local image from its View controls", async () => {
+  auth.user = { id: 7 };
+  class MockURL extends URL {
+    static createObjectURL = vi.fn(() => "blob:photo");
+    static revokeObjectURL = vi.fn();
+  }
+  vi.stubGlobal("URL", MockURL);
+  render(page());
+  fireEvent.click(screen.getByRole("button", { name: "Local folder" }));
+  fireEvent.change(screen.getByLabelText("Select photos or files", { selector: "input" }), {
+    target: { files: [new File(["image"], "photo.png", { type: "image/png" })] },
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Export image to Firebase" }));
+  expect(screen.getByTestId("export-dialog").textContent).toBe("photo.png");
 });
 
 afterEach(() => {

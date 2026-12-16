@@ -11,10 +11,11 @@ interface GalleryRowProps {
   onHover?: (item: GalleryItem) => void;
   onSeeAll?: () => void;
   showDetailsLink?: boolean;
+  onExportImage?: (file: File) => void;
   wrap?: boolean;
 }
 
-export function GalleryRow({ title, items, tileWidth, onOpen, onHover, onSeeAll, showDetailsLink = true, wrap = false }: GalleryRowProps) {
+export function GalleryRow({ title, items, tileWidth, onOpen, onHover, onSeeAll, showDetailsLink = true, onExportImage, wrap = false }: GalleryRowProps) {
   const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -41,7 +42,7 @@ export function GalleryRow({ title, items, tileWidth, onOpen, onHover, onSeeAll,
         >
           {items.map((item) => (
             <div key={item.product.id} className={wrap ? undefined : "shrink-0 snap-start"} style={wrap ? undefined : { width: `min(${tileWidth}px, 44vw)` }}>
-              <GalleryTile item={item} onOpen={() => onOpen(item)} onHover={onHover} showDetailsLink={showDetailsLink} />
+              <GalleryTile item={item} onOpen={() => onOpen(item)} onHover={onHover} showDetailsLink={showDetailsLink} onExportImage={onExportImage} />
             </div>
           ))}
         </div>

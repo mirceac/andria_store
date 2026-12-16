@@ -109,7 +109,7 @@ export function makeLocalGalleryItems(contents: { files: LocalFile[] }, userId: 
         has_physical_variant: false, physical_price: null, hidden: false,
         created_at: new Date(file.lastModified), updated_at: new Date(file.lastModified),
       };
-      items.push({ product, kind, thumbUrl: url, fullUrl: url, isPrivate: true });
+      items.push({ product, kind, thumbUrl: url, fullUrl: url, isPrivate: true, localFile: file });
     });
     return items;
   } catch (error) {

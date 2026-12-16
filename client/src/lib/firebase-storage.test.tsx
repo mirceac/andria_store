@@ -1,0 +1,66 @@
+import { afterEach, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  app: { name: "gallery-export" },
+  auth: {},
+  storage: {},
+  initializeApp: vi.fn(),
+  deleteApp: vi.fn(),
+  initializeAuth: vi.fn(),
+  signIn: vi.fn(),
+  signOut: vi.fn(),
+  ref: vi.fn(),
+  list: vi.fn(),
+  upload: vi.fn(),
+  url: vi.fn(),
+}));
+vi.mock("firebase/app", () => ({ deleteApp: mocks.deleteApp, initializeApp: mocks.initializeApp }));
+vi.mock("firebase/auth", () => ({
+  browserPopupRedirectResolver: {}, inMemoryPersistence: {},
+  initializeAuth: mocks.initializeAuth, signInWithPopup: mocks.signIn, signOut: mocks.signOut,
+  GoogleAuthProvider: class { setCustomParameters = vi.fn(); },
+}));
+vi.mock("firebase/storage", () => ({
+  getStorage: () => mocks.storage, ref: mocks.ref, list: mocks.list, uploadBytes: mocks.upload, getDownloadURL: mocks.url,
+}));
+
+import { connectFirebase, disconnectFirebase, firebaseImagePath, listFirebaseFolders, uploadFirebaseImage } from "./firebase-storage";
+
+afterEach(() => { vi.restoreAllMocks(); });
+
+it("uses the signed-in Firebase client to list and upload with image metadata", async () => {
+  const config = { apiKey: "key", authDomain: "auth", projectId: "project", storageBucket: "bucket", appId: "app" };
+  mocks.initializeApp.mockReturnValue(mocks.app);
+  mocks.initializeAuth.mockReturnValue(mocks.auth);
+  mocks.signIn.mockResolvedValue({ user: { email: "person@example.test" } });
+  mocks.ref.mockImplementation((_storage, path) => ({ path }));
+  mocks.list.mockResolvedValue({ prefixes: [{ name: "photos", fullPath: "andria/photos" }], nextPageToken: "next" });
+  mocks.upload.mockResolvedValue({});
+  mocks.url.mockResolvedValue("https://example.test/image");
+
+  const connection = await connectFirebase(config);
+  expect(connection.account).toBe("person@example.test");
+  expect(mocks.initializeApp).toHaveBeenCalledWith(config, expect.stringMatching(/^gallery-export-/));
+  expect(await listFirebaseFolders(connection, "andria")).toEqual({
+    folders: [{ name: "photos", path: "andria/photos" }], nextPageToken: "next",
+  });
+  const file = new File(["image"], "photo.png");
+  expect(await uploadFirebaseImage(connection, "andria/photo.png", file)).toBe("https://example.test/image");
+  expect(mocks.upload).toHaveBeenCalledWith({ path: "andria/photo.png" }, file, { contentType: "image/png" });
+  await disconnectFirebase(connection);
+  expect(mocks.signOut).toHaveBeenCalledWith(mocks.auth);
+  expect(mocks.deleteApp).toHaveBeenCalledWith(mocks.app);
+});
+
+it("cleans up the Firebase app if popup sign-in fails", async () => {
+  mocks.initializeApp.mockReturnValue(mocks.app);
+  mocks.initializeAuth.mockReturnValue(mocks.auth);
+  mocks.signIn.mockRejectedValueOnce(new Error("Popup closed"));
+  await expect(connectFirebase({ apiKey: "key", authDomain: "auth", projectId: "project", storageBucket: "bucket", appId: "app" })).rejects.toThrow("Popup closed");
+  expect(mocks.deleteApp).toHaveBeenCalledWith(mocks.app);
+});
+
+it("does not give an image with a misleading PDF filename a PDF storage URL", () => {
+  vi.spyOn(crypto, "randomUUID").mockReturnValue("00000000-0000-4000-8000-000000000000");
+  expect(firebaseImagePath("andria", new File(["image"], "photo.pdf", { type: "image/png" }))).toMatch(/photo\.pdf\.image$/);
+});

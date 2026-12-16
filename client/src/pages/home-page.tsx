@@ -7,6 +7,7 @@ import { GalleryHero } from "@/components/gallery/gallery-hero";
 import { GalleryRow } from "@/components/gallery/gallery-row";
 import { GalleryTile } from "@/components/gallery/gallery-tile";
 import { GalleryViewer } from "@/components/gallery/gallery-viewer";
+import { FirebaseExportDialog } from "@/components/gallery/firebase-export-dialog";
 import { useAuth } from "@/hooks/use-auth";
 import { GALLERY_SIZE_PX, type useGalleryPrefs } from "@/hooks/use-gallery-prefs";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -46,6 +47,7 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
   const [viewer, setViewer] = useState<{ items: GalleryItem[]; index: number } | null>(null);
   const [featuredItemId, setFeaturedItemId] = useState<number | null>(null);
   const [visibleCount, setVisibleCount] = useState(LOCAL_PAGE_SIZE);
+  const [exportFile, setExportFile] = useState<File | null>(null);
 
   useEffect(() => {
     const categoryId = parseInt(new URLSearchParams(window.location.search).get("category") ?? "", 10);
@@ -221,6 +223,7 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
               onOpen={(item) => openItem(item, section.items)}
               onSeeAll={section.categoryId ? () => handleCategorySelect(section.categoryId!) : undefined}
               showDetailsLink={source === "database"}
+              onExportImage={source === "folder" && user ? setExportFile : undefined}
               wrap={source === "folder"}
             />
           ))}
@@ -231,7 +234,7 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
         <div style={{ columnWidth, columnGap: "0.75rem" }}>
           {visibleItems.map((item) => (
             <div key={item.product.id} className="mb-3 break-inside-avoid">
-              <GalleryTile item={item} natural onOpen={() => openItem(item, items)} showDetailsLink={source === "database"} />
+              <GalleryTile item={item} natural onOpen={() => openItem(item, items)} showDetailsLink={source === "database"} onExportImage={source === "folder" && user ? setExportFile : undefined} />
             </div>
           ))}
         </div>
@@ -245,13 +248,14 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
               item={item}
               onOpen={() => openItem(item, items)}
               showDetailsLink={source === "database"}
+              onExportImage={source === "folder" && user ? setExportFile : undefined}
             />
           ))}
         </div>
       )}
     </>
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [items, sections, showRows, layout, source, visibleCount, tileWidth, columnWidth]);
+  ), [items, sections, showRows, layout, source, visibleCount, tileWidth, columnWidth, user]);
 
   if (isLoading && source === "database") {
     return (
@@ -314,6 +318,7 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
             onOpen={(item) => openItem(item, items)}
             onSelect={(item) => setFeaturedItemId(item.product.id)}
             showDetailsLink={source === "database"}
+            onExportImage={source === "folder" && user ? setExportFile : undefined}
           />
         )}
 
@@ -336,6 +341,7 @@ function HomeGallery({ galleryPrefs, user }: { galleryPrefs: ReturnType<typeof u
         onClose={() => setViewer(null)}
         showDetailsLink={source === "database"}
       />
+      {exportFile && user && <FirebaseExportDialog file={exportFile} categories={categoryData ?? []} categoriesAvailable={categoryData !== undefined} userId={user.id} onClose={() => setExportFile(null)} />}
 
     </div>
   );

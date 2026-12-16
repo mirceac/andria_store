@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Link } from "wouter";
-import { Eye, FileImage, FileText, Info, Loader2, Play, X } from "lucide-react";
+import { Eye, FileImage, FileText, Info, Loader2, Play, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PDFThumbnail } from "@/components/pdf-thumbnail";
 import { VideoThumbnail } from "@/components/gallery/video-thumbnail";
@@ -15,9 +15,10 @@ interface GalleryHeroProps {
   onOpen: (item: GalleryItem) => void;
   onSelect: (item: GalleryItem) => void;
   showDetailsLink?: boolean;
+  onExportImage?: (file: File) => void;
 }
 
-export function GalleryHero({ item, items, onOpen, onSelect, showDetailsLink = true }: GalleryHeroProps) {
+export function GalleryHero({ item, items, onOpen, onSelect, showDetailsLink = true, onExportImage }: GalleryHeroProps) {
   const filmstrip = useRef<HTMLDivElement>(null);
   const featuredVideo = useRef<{ play: () => void }>(null);
   const videoPositions = useRef(new Map<string, number>());
@@ -112,6 +113,16 @@ export function GalleryHero({ item, items, onOpen, onSelect, showDetailsLink = t
           >
             <Eye className="h-5 w-5" />
           </Button>
+          {item.kind === "image" && item.localFile && onExportImage && (
+            <Button
+              onClick={() => { if (item.localFile) onExportImage(item.localFile); }}
+              aria-label="Export image to Firebase"
+              title="Export image to Firebase"
+              className="h-10 w-10 rounded-full bg-white p-0 text-black hover:bg-white/90"
+            >
+              <Upload className="h-5 w-5" />
+            </Button>
+          )}
           {showDetailsLink && <Link
             href={`/product/${item.product.id}`}
             aria-label="Item details"

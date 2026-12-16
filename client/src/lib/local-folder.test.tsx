@@ -50,6 +50,7 @@ it("preserves nested and empty directories, ignores unsupported files, and keeps
   try {
     const items = makeLocalGalleryItems(contents, 3);
     expect(items.map(({ fullUrl, isPrivate }) => [fullUrl, isPrivate])).toEqual([["blob:cover", true], ["blob:plan", true]]);
+    expect(items[0].localFile).toBe(contents.files[0].file);
   } finally {
     URL.createObjectURL = previous;
   }

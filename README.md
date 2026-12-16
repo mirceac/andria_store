@@ -43,6 +43,37 @@ DATABASE_URL=postgresql://user:password@localhost:5432/your_database
 STRIPE_SECRET_KEY=your_stripe_secret_key
 ```
 
+### Firebase image export
+
+To export an image from the local-folder gallery, enter the Firebase web app's
+API key, auth domain, project ID, storage bucket, and app ID in the export
+dialog. Find these in Firebase Console under Project settings > Your apps.
+The supplied project's bucket is `andria-68fd6.firebasestorage.app`. These are
+public client settings; never enter a service-account key or password. The
+optional “Remember configuration” setting stores them in this browser for the
+current app account; it does not save the Google login.
+
+Enable the Google sign-in provider in Firebase Authentication and add the app's
+domain to Firebase Authentication's authorized domains. Configure Firebase
+Storage security rules (version 2) to allow the intended Firebase users to list and upload
+in the desired paths. Google sign-in or a Firebase console role alone does not
+grant the web client access; do not make the entire bucket public for this.
+Use HTTPS or localhost for the browser sign-in.
+
+Sign in to the app and select **Local folder** in the gallery's display settings.
+Choose a local folder or photos, then use the export button next to **View**
+on an image. Enter the web configuration and sign in through the Google popup
+with an authorized account, then browse
+or enter a bucket folder, enter a product name, and select a gallery category. The app uploads the
+image and creates a private product with price zero and the Firebase download
+URL. Firebase download URLs are bearer links: anyone with the URL can view the
+image, even when the gallery item is private. The Firebase session is held in
+memory for the export dialog and signed out when it closes.
+
+If the upload or database save reports an error, check the displayed Firebase
+path and gallery before retrying. An interrupted request may have completed,
+and Firebase objects are not automatically deleted on failure.
+
 ## Installation
 
 1. Clone the repository
