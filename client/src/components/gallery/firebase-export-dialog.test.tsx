@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/firebase-storage", () => ({
   connectFirebase: mocks.connect, disconnectFirebase: mocks.disconnect,
+  prepareFirebase: () => ({}), discardFirebase: () => Promise.resolve(),
   listFirebaseFolders: mocks.list, firebaseImagePath: mocks.path, uploadFirebaseImage: mocks.upload,
 }));
 vi.mock("@/lib/queryClient", () => ({
@@ -59,7 +60,7 @@ it("signs in, navigates Firebase folders and saves an image in the selected data
   const view = render(<FirebaseExportDialog {...props} onClose={close} />);
   fillConfig();
   fireEvent.click(screen.getByRole("button", { name: "Sign in with Google for Firebase" }));
-  expect(mocks.connect).toHaveBeenCalledWith(config);
+  expect(mocks.connect).toHaveBeenCalledWith(config, undefined);
   fireEvent.click(await screen.findByRole("button", { name: "andria/" }));
   await waitFor(() => expect(mocks.list).toHaveBeenCalledWith(connection, "andria"));
   const nameInput = screen.getByLabelText("Product name") as HTMLInputElement;
@@ -133,7 +134,7 @@ it("remembers editable configuration for the current app user only", async () =>
   fireEvent.click(screen.getByLabelText("Remember configuration on this browser"));
   fireEvent.click(screen.getByRole("button", { name: "Sign in with Google for Firebase" }));
   await screen.findByText(/Firebase account/);
-  expect(mocks.connect).toHaveBeenLastCalledWith({ ...config, projectId: "different-project" });
+  expect(mocks.connect).toHaveBeenLastCalledWith({ ...config, projectId: "different-project" }, undefined);
   expect(localStorage.getItem("firebase-web-config-7")).toBeNull();
   reopened.unmount();
   render(<FirebaseExportDialog {...props} userId={8} onClose={vi.fn()} />);

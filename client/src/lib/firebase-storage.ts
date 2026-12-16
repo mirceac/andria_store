@@ -17,7 +17,11 @@ export type FirebaseConnection = {
   account: string;
 };
 
-export async function connectFirebase(config: FirebaseWebConfig): Promise<FirebaseConnection> {
+export type PreparedFirebase = { app: FirebaseApp; auth: ReturnType<typeof initializeAuth>; storage: FirebaseStorage; ready: Promise<void> };
+
+// Mobile browsers block popups that are not opened synchronously inside the tap handler.
+// Firebase loads its popup resolver asynchronously, so initialize auth ahead of the click.
+export function prepareFirebase(config: FirebaseWebConfig): PreparedFirebase {
   const app = initializeApp(config, `gallery-export-${crypto.randomUUID()}`);
   try {
     const auth = initializeAuth(app, {
@@ -25,6 +29,20 @@ export async function connectFirebase(config: FirebaseWebConfig): Promise<Fireba
       popupRedirectResolver: browserPopupRedirectResolver,
     });
     const storage = getStorage(app);
+    return { app, auth, storage, ready: auth.authStateReady().catch(() => undefined) };
+  } catch (error) {
+    void deleteApp(app).catch((cleanupError) => console.error("Firebase cleanup failed:", cleanupError));
+    throw error;
+  }
+}
+
+export async function discardFirebase(prepared: PreparedFirebase) {
+  await deleteApp(prepared.app);
+}
+
+export async function connectFirebase(config: FirebaseWebConfig, prepared?: PreparedFirebase): Promise<FirebaseConnection> {
+  const { app, auth, storage } = prepared ?? prepareFirebase(config);
+  try {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
     const result = await signInWithPopup(auth, provider);

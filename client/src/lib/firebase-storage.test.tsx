@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   app: { name: "gallery-export" },
-  auth: {},
+  auth: { authStateReady: () => Promise.resolve() },
   storage: {},
   initializeApp: vi.fn(),
   deleteApp: vi.fn(),

@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { connectFirebase, disconnectFirebase, firebaseImagePath, listFirebaseFolders, uploadFirebaseImage, type FirebaseConnection, type FirebaseWebConfig } from "@/lib/firebase-storage";
+import { connectFirebase, disconnectFirebase, discardFirebase, prepareFirebase, firebaseImagePath, listFirebaseFolders, uploadFirebaseImage, type FirebaseConnection, type PreparedFirebase, type FirebaseWebConfig } from "@/lib/firebase-storage";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Category } from "@/lib/category-tree";
 
@@ -49,6 +49,8 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
   const [connection, setConnection] = useState<FirebaseConnection | null>(null);
   const connectionRef = useRef<FirebaseConnection | null>(null);
   const mounted = useRef(false);
+  const preparedRef = useRef<PreparedFirebase | null>(null);
+  const [prepareEpoch, setPrepareEpoch] = useState(0);
   const [config, setConfig] = useState<FirebaseWebConfig>(emptyConfig);
   const [remember, setRemember] = useState(true);
   const [hasSavedConfig, setHasSavedConfig] = useState(false);
@@ -89,6 +91,31 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
       }
     };
   }, [userId]);
+
+  const configKey = JSON.stringify([config.apiKey, config.authDomain, config.projectId, config.storageBucket, config.appId].map((v) => v.trim()));
+
+  // Pre-initialize Firebase Auth so the sign-in popup opens synchronously in the tap handler (required on mobile).
+  useEffect(() => {
+    if (connection) return;
+    const [apiKey, authDomain, projectId, storageBucket, appId] = JSON.parse(configKey) as string[];
+    if (!apiKey || !authDomain || !projectId || !storageBucket || !appId) return;
+    let prepared: PreparedFirebase | null = null;
+    const timer = setTimeout(() => {
+      try {
+        prepared = prepareFirebase({ apiKey, authDomain, projectId, storageBucket, appId });
+        preparedRef.current = prepared;
+      } catch (err) {
+        console.error("Firebase preparation failed:", err);
+      }
+    }, 400);
+    return () => {
+      clearTimeout(timer);
+      if (prepared && preparedRef.current === prepared) {
+        preparedRef.current = null;
+        void discardFirebase(prepared).catch((err) => console.error("Firebase cleanup failed:", err));
+      }
+    };
+  }, [configKey, connection, prepareEpoch]);
 
   useEffect(() => {
     if (!connection) return;
@@ -132,7 +159,9 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
           ? "Could not save the configuration. Uncheck 'Remember configuration' to sign in without saving it."
           : "Could not remove the saved configuration. Allow browser storage and try again.");
       }
-      const result = await connectFirebase(trimmed);
+      const prepared = preparedRef.current;
+      preparedRef.current = null;
+      const result = await connectFirebase(trimmed, prepared ?? undefined);
       if (!mounted.current) {
         await disconnectFirebase(result);
         return;
@@ -141,6 +170,7 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
       setConnection(result);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Firebase sign-in failed.");
+      setPrepareEpoch((n) => n + 1);
     } finally {
       if (mounted.current) setBusy(false);
     }
