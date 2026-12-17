@@ -48,13 +48,57 @@ beforeEach(() => {
   localStorage.clear();
   mocks.connect.mockResolvedValue(connection);
   mocks.disconnect.mockResolvedValue(undefined);
-  mocks.list.mockResolvedValue({ folders: [{ name: "andria", path: "andria" }] });
+  mocks.list.mockResolvedValue({ folders: [{ name: "andria", path: "andria" }, { name: "other", path: "other" }] });
   mocks.path.mockImplementation((folder: string, name: string) => [folder, name].filter(Boolean).join("/"));
   mocks.upload.mockResolvedValue("https://example.test/photo.png");
   mocks.request.mockResolvedValue({});
   mocks.invalidate.mockResolvedValue(undefined);
 });
 afterEach(cleanup);
+
+it("opens the only top-level folder after checking all root pages, but allows returning to the root", async () => {
+  mocks.list.mockImplementation(async (_connection: unknown, path: string, token?: string) => {
+    if (path === "" && !token) return { folders: [{ name: "andria", path: "andria" }], nextPageToken: "next" };
+    return { folders: [] };
+  });
+  render(<FirebaseExportDialog {...props} onClose={vi.fn()} />);
+  fillConfig();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in with Google for Firebase" }));
+  await waitFor(() => expect((screen.getByLabelText("Firebase folder") as HTMLInputElement).value).toBe("andria"));
+  expect(mocks.list).toHaveBeenCalledWith(connection, "", "next");
+  await waitFor(() => expect(mocks.list).toHaveBeenCalledWith(connection, "andria"));
+  fireEvent.click(await screen.findByRole("button", { name: ".. (parent folder)" }));
+  await screen.findByRole("button", { name: "andria/" });
+  expect((screen.getByLabelText("Firebase folder") as HTMLInputElement).value).toBe("");
+  expect(screen.getByText("Selected: /")).toBeTruthy();
+});
+
+it("stays at the root when another top-level folder exists on a later page", async () => {
+  mocks.list.mockImplementation(async (_connection: unknown, _path: string, token?: string) => token
+    ? { folders: [{ name: "other", path: "other" }] }
+    : { folders: [{ name: "andria", path: "andria" }], nextPageToken: "next" });
+  render(<FirebaseExportDialog {...props} onClose={vi.fn()} />);
+  fillConfig();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in with Google for Firebase" }));
+  await waitFor(() => expect(mocks.list).toHaveBeenCalledWith(connection, "", "next"));
+  await waitFor(() => expect(screen.queryByText("Loading folders...")).toBeNull());
+  expect((screen.getByLabelText("Firebase folder") as HTMLInputElement).value).toBe("");
+  expect(screen.getByText("Selected: /")).toBeTruthy();
+});
+
+it("does not overwrite a manually entered path while detecting the root folder", async () => {
+  let finishListing!: (result: { folders: Array<{ name: string; path: string }> }) => void;
+  mocks.list.mockReturnValueOnce(new Promise((resolve) => { finishListing = resolve; }));
+  render(<FirebaseExportDialog {...props} onClose={vi.fn()} />);
+  fillConfig();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in with Google for Firebase" }));
+  const folderInput = await screen.findByLabelText("Firebase folder") as HTMLInputElement;
+  fireEvent.change(folderInput, { target: { value: "manual/path" } });
+  finishListing({ folders: [{ name: "andria", path: "andria" }] });
+  await waitFor(() => expect(screen.queryByText("Loading folders...")).toBeNull());
+  expect(folderInput.value).toBe("manual/path");
+  expect(screen.getByText("Selected: /")).toBeTruthy();
+});
 
 it("signs in, navigates Firebase folders and saves an image in the selected database category", async () => {
   const close = vi.fn();
@@ -136,6 +180,24 @@ it("shows Firebase listing errors while allowing a manually entered path", async
   await waitFor(() => expect(mocks.list).toHaveBeenCalledWith(connection, "andria/private"));
   expect(screen.getByText("Selected: /andria/private")).toBeTruthy();
   await waitFor(() => expect((screen.getByRole("button", { name: "Export image" }) as HTMLButtonElement).disabled).toBe(false));
+});
+
+it("explains root listing permission errors rather than treating the bucket as empty", async () => {
+  mocks.list.mockRejectedValueOnce(Object.assign(new Error("Firebase Storage: User does not have permission to access ''."), { code: "storage/unauthorized" }));
+  render(<FirebaseExportDialog {...props} onClose={vi.fn()} />);
+  fillConfig();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in with Google for Firebase" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("Grant this Firebase account list permission");
+  expect(screen.queryByText("No subfolders found.")).toBeNull();
+});
+
+it("reports an empty folder only after a successful listing", async () => {
+  mocks.list.mockResolvedValueOnce({ folders: [] });
+  render(<FirebaseExportDialog {...props} onClose={vi.fn()} />);
+  fillConfig();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in with Google for Firebase" }));
+  expect(await screen.findByText("No subfolders found.")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 it("remembers editable configuration for the current app user only", async () => {

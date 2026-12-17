@@ -56,6 +56,7 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
   const [hasSavedConfig, setHasSavedConfig] = useState(false);
   const [folder, setFolder] = useState("");
   const [folderInput, setFolderInput] = useState("");
+  const rootAutoSelectDone = useRef(false);
   const [folders, setFolders] = useState<Array<{ name: string; path: string }>>([]);
   const [nextPage, setNextPage] = useState<string>();
   const [category, setCategory] = useState("");
@@ -120,20 +121,45 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
 
   useEffect(() => {
     if (!connection) return;
+    const activeConnection = connection;
     let active = true;
     setListing(true);
     setFolders([]);
     setNextPage(undefined);
     setError(null);
-    listFirebaseFolders(connection, folder).then((result) => {
-      if (!active) return;
-      setFolders(result.folders);
-      setNextPage(result.nextPageToken);
-    }).catch((err: unknown) => {
-      if (active) setError(err instanceof Error ? err.message : "Could not list Firebase folders.");
-    }).finally(() => {
-      if (active) setListing(false);
-    });
+    async function loadFolders() {
+      try {
+        const result = await listFirebaseFolders(activeConnection, folder);
+        if (!active) return;
+        setFolders(result.folders);
+        setNextPage(result.nextPageToken);
+        if (folder === "" && !rootAutoSelectDone.current) {
+          const candidates = [...result.folders];
+          let token = result.nextPageToken;
+          while (token && candidates.length < 2 && active && !rootAutoSelectDone.current) {
+            const page = await listFirebaseFolders(activeConnection, folder, token);
+            candidates.push(...page.folders);
+            token = page.nextPageToken;
+          }
+          if (!active || rootAutoSelectDone.current) return;
+          rootAutoSelectDone.current = true;
+          if (candidates.length === 1) {
+            setFolder(candidates[0].path);
+            setFolderInput(candidates[0].path);
+          }
+        }
+      } catch (err) {
+        if (active) {
+          rootAutoSelectDone.current = true;
+          setError(folder === "" && err instanceof Error && "code" in err && err.code === "storage/unauthorized"
+            ? "Cannot list the Firebase bucket root. Grant this Firebase account list permission in Storage security rules, or enter an accessible folder path. (storage/unauthorized)"
+            : err instanceof Error ? err.message : "Could not list Firebase folders.");
+        }
+      } finally {
+        if (active) setListing(false);
+      }
+    }
+    void loadFolders();
     return () => { active = false; };
   }, [connection, folder]);
 
@@ -255,7 +281,7 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
             <div className="space-y-2">
               <label htmlFor="firebase-folder" className="text-sm font-medium">Firebase folder</label>
               <div className="flex gap-2">
-                <Input id="firebase-folder" placeholder="Bucket root" value={folderInput} disabled={busy} onChange={(event) => setFolderInput(event.target.value)} />
+                <Input id="firebase-folder" placeholder="Bucket root" value={folderInput} disabled={busy} onChange={(event) => { rootAutoSelectDone.current = true; setFolderInput(event.target.value); }} />
                 <Button variant="outline" disabled={busy || listing} onClick={() => navigate(folderInput.replace(/^\/+|\/+$/g, ""))}>Open</Button>
               </div>
               <p className="text-xs text-muted-foreground">Selected: /{folder}</p>
@@ -265,7 +291,7 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
                 {folder && <button className="block text-sm text-primary hover:underline" disabled={busy || listing} onClick={() => navigate(folder.split("/").slice(0, -1).join("/"))}>.. (parent folder)</button>}
                 {folders.map((child) => <button key={child.path} className="block text-left text-sm text-primary hover:underline" disabled={busy || listing} onClick={() => navigate(child.path)}>{child.name}/</button>)}
                 {listing && <p className="text-sm">Loading folders...</p>}
-                {!listing && !error && folders.length === 0 && <p className="text-sm text-muted-foreground">No subfolders found.</p>}
+                {!listing && !error && !nextPage && folders.length === 0 && <p className="text-sm text-muted-foreground">No subfolders found.</p>}
                 {nextPage && <Button variant="outline" className="h-8" disabled={busy || listing} onClick={() => void loadMore()}>More folders</Button>}
               </div>
             </div>

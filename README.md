@@ -60,11 +60,28 @@ in the desired paths. Google sign-in or a Firebase console role alone does not
 grant the web client access; do not make the entire bucket public for this.
 Use HTTPS or localhost for the browser sign-in.
 
+Automatic folder discovery requires `list` permission at the bucket root.
+For example, add the following inside `match /b/{bucket}/o` in version 2
+Storage rules, replacing the placeholder with the Firebase Authentication UID
+of an authorized user:
+
+```
+match /{allPaths=**} {
+  allow list: if request.auth != null && request.auth.uid == "FIREBASE_AUTH_UID";
+}
+```
+
+This permits that user to list names throughout the bucket, but does not grant
+file download or upload permissions. Configure those separately for the intended
+paths. A `storage/unauthorized` error means access was denied, not that no folder
+exists.
+
 Sign in to the app and select **Local folder** in the gallery's display settings.
 Choose a local folder or photos, then use the export button next to **View**
 on an image. Enter the web configuration and sign in through the Google popup
-with an authorized account, then browse
-or enter a bucket folder, enter a product name, and select a gallery category. The app uploads the
+with an authorized account. If the bucket has exactly one top-level folder,
+the app opens it automatically; otherwise, browse or enter a bucket folder.
+Enter a product name and select a gallery category. The app uploads the
 image using the entered product name as the Firebase filename and creates a
 private product with that name, price zero, and the Firebase download URL.
 The name cannot contain slashes or end in a PDF or video extension. Uploading
