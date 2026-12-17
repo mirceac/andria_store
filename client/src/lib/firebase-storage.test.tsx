@@ -60,7 +60,13 @@ it("cleans up the Firebase app if popup sign-in fails", async () => {
   expect(mocks.deleteApp).toHaveBeenCalledWith(mocks.app);
 });
 
-it("does not give an image with a misleading PDF filename a PDF storage URL", () => {
-  vi.spyOn(crypto, "randomUUID").mockReturnValue("00000000-0000-4000-8000-000000000000");
-  expect(firebaseImagePath("andria", new File(["image"], "photo.pdf", { type: "image/png" }))).toMatch(/photo\.pdf\.image$/);
+it("uses the entered name without a generated prefix", () => {
+  expect(firebaseImagePath("/andria/photos/", "My product.png")).toBe("andria/photos/My product.png");
+  expect(firebaseImagePath("", "My product.png")).toBe("My product.png");
+});
+
+it("rejects names that would change the path or make the gallery misidentify the image", () => {
+  expect(() => firebaseImagePath("andria", "other/photo.png")).toThrow("cannot contain");
+  expect(() => firebaseImagePath("andria", "photo.pdf")).toThrow("PDF or video");
+  expect(() => firebaseImagePath("andria", "photo.mp4")).toThrow("PDF or video");
 });

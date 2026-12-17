@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { connectFirebase, disconnectFirebase, discardFirebase, prepareFirebase, firebaseImagePath, listFirebaseFolders, uploadFirebaseImage, type FirebaseConnection, type PreparedFirebase, type FirebaseWebConfig } from "@/lib/firebase-storage";
+import { connectFirebase, disconnectFirebase, discardFirebase, prepareFirebase, firebaseImageNameError, firebaseImagePath, listFirebaseFolders, uploadFirebaseImage, type FirebaseConnection, type PreparedFirebase, type FirebaseWebConfig } from "@/lib/firebase-storage";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Category } from "@/lib/category-tree";
 
@@ -65,6 +65,7 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
   const [error, setError] = useState<string | null>(null);
   const [attemptedPath, setAttemptedPath] = useState<string | null>(null);
   const options = categoryOptions(categories);
+  const nameError = firebaseImageNameError(productName);
 
   useEffect(() => {
     mounted.current = true;
@@ -192,18 +193,19 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
   }
 
   async function exportImage() {
-    if (!connection || !category || !productName.trim() || attemptedPath) return;
+    if (!connection || !category || nameError || attemptedPath) return;
     setBusy(true);
     setError(null);
     let path: string | null = null;
     let uploadStarted = false;
     try {
-      path = firebaseImagePath(folder, file);
+      const name = productName.trim();
+      path = firebaseImagePath(folder, name);
       uploadStarted = true;
       const url = await uploadFirebaseImage(connection, path, file);
       setAttemptedPath(path);
       await apiRequest("POST", "/api/products", {
-        name: productName.trim(), price: "0", stock: "0", category_id: category,
+        name, price: "0", stock: "0", category_id: category,
         is_public: "false", storage_url: url,
       });
       await queryClient.invalidateQueries({ queryKey: ["/api/products"] });
@@ -257,6 +259,7 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
                 <Button variant="outline" disabled={busy || listing} onClick={() => navigate(folderInput.replace(/^\/+|\/+$/g, ""))}>Open</Button>
               </div>
               <p className="text-xs text-muted-foreground">Selected: /{folder}</p>
+              <p className="text-xs text-muted-foreground">Uploading replaces any existing Firebase file with the same name in this folder.</p>
               {folderInput.replace(/^\/+|\/+$/g, "") !== folder && <p className="text-xs text-muted-foreground">Open the entered folder to select it.</p>}
               <div className="max-h-32 space-y-1 overflow-y-auto rounded border p-2">
                 {folder && <button className="block text-sm text-primary hover:underline" disabled={busy || listing} onClick={() => navigate(folder.split("/").slice(0, -1).join("/"))}>.. (parent folder)</button>}
@@ -269,7 +272,8 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
             <div className="space-y-2">
               <label htmlFor="export-product-name" className="text-sm font-medium">Product name</label>
               <Input id="export-product-name" required value={productName} disabled={busy} onChange={(event) => setProductName(event.target.value)} />
-              {!productName.trim() && <p className="text-sm text-destructive">Enter a product name.</p>}
+              <p className="text-xs text-muted-foreground">This name is also used as the Firebase filename.</p>
+              {nameError && <p className="text-sm text-destructive">{nameError}</p>}
             </div>
             <div className="space-y-2">
               <label htmlFor="export-category" className="text-sm font-medium">Gallery category</label>
@@ -280,7 +284,7 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
               {!categoriesAvailable ? <p role="alert" className="text-sm text-destructive">Gallery categories could not be loaded. Close this dialog and try again.</p>
                 : !options.length && <p className="text-sm text-muted-foreground">Create a visible gallery category before exporting.</p>}
             </div>
-            <Button disabled={busy || listing || !category || !productName.trim() || !!attemptedPath || folderInput.replace(/^\/+|\/+$/g, "") !== folder} onClick={() => void exportImage()}>{busy ? "Exporting..." : "Export image"}</Button>
+            <Button disabled={busy || listing || !category || !!nameError || !!attemptedPath || folderInput.replace(/^\/+|\/+$/g, "") !== folder} onClick={() => void exportImage()}>{busy ? "Exporting..." : "Export image"}</Button>
           </div>
         )}
         {error && <p role="alert" className="break-words text-sm text-destructive">{error}</p>}

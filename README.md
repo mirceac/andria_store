@@ -65,8 +65,11 @@ Choose a local folder or photos, then use the export button next to **View**
 on an image. Enter the web configuration and sign in through the Google popup
 with an authorized account, then browse
 or enter a bucket folder, enter a product name, and select a gallery category. The app uploads the
-image and creates a private product with price zero and the Firebase download
-URL. Firebase download URLs are bearer links: anyone with the URL can view the
+image using the entered product name as the Firebase filename and creates a
+private product with that name, price zero, and the Firebase download URL.
+The name cannot contain slashes or end in a PDF or video extension. Uploading
+replaces an existing file with the same name in the selected folder.
+Firebase download URLs are bearer links: anyone with the URL can view the
 image, even when the gallery item is private. The Firebase session is held in
 memory for the export dialog and signed out when it closes.
 

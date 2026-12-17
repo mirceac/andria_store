@@ -70,10 +70,19 @@ export async function listFirebaseFolders(connection: FirebaseConnection, path: 
   return { folders: result.prefixes.map((folder) => ({ name: folder.name, path: folder.fullPath })), nextPageToken: result.nextPageToken };
 }
 
-export function firebaseImagePath(folder: string, file: File) {
-  let name = file.name.replace(/[\\/]/g, "_");
-  if (/\.pdf$/i.test(name)) name += ".image";
-  return [folder.replace(/^\/+|\/+$/g, ""), `${crypto.randomUUID()}-${name}`].filter(Boolean).join("/");
+export function firebaseImageNameError(name: string): string | null {
+  if (!name.trim()) return "Enter a product name.";
+  if (/[\\/]/.test(name)) return "Product names cannot contain / or \\.";
+  if (/\.(pdf|mp4|m4v|webm|mov|ogv|ogg)$/i.test(name.trim())) {
+    return "Use a name without a PDF or video extension for this image.";
+  }
+  return null;
+}
+
+export function firebaseImagePath(folder: string, name: string) {
+  const error = firebaseImageNameError(name);
+  if (error) throw new Error(error);
+  return [folder.replace(/^\/+|\/+$/g, ""), name].filter(Boolean).join("/");
 }
 
 export async function uploadFirebaseImage(connection: FirebaseConnection, path: string, file: File) {

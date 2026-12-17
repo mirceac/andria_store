@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => ({
   invalidate: vi.fn(),
   toast: vi.fn(),
 }));
-vi.mock("@/lib/firebase-storage", () => ({
+vi.mock("@/lib/firebase-storage", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/firebase-storage")>(),
   connectFirebase: mocks.connect, disconnectFirebase: mocks.disconnect,
   prepareFirebase: () => ({}), discardFirebase: () => Promise.resolve(),
   listFirebaseFolders: mocks.list, firebaseImagePath: mocks.path, uploadFirebaseImage: mocks.upload,
@@ -48,7 +49,7 @@ beforeEach(() => {
   mocks.connect.mockResolvedValue(connection);
   mocks.disconnect.mockResolvedValue(undefined);
   mocks.list.mockResolvedValue({ folders: [{ name: "andria", path: "andria" }] });
-  mocks.path.mockReturnValue("andria/id-photo.png");
+  mocks.path.mockImplementation((folder: string, name: string) => [folder, name].filter(Boolean).join("/"));
   mocks.upload.mockResolvedValue("https://example.test/photo.png");
   mocks.request.mockResolvedValue({});
   mocks.invalidate.mockResolvedValue(undefined);
@@ -70,8 +71,8 @@ it("signs in, navigates Firebase folders and saves an image in the selected data
   await waitFor(() => expect((screen.getByRole("button", { name: "Export image" }) as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(screen.getByRole("button", { name: "Export image" }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
-  expect(mocks.path).toHaveBeenCalledWith("andria", file);
-  expect(mocks.upload).toHaveBeenCalledWith(connection, "andria/id-photo.png", file);
+  expect(mocks.path).toHaveBeenCalledWith("andria", "My product");
+  expect(mocks.upload).toHaveBeenCalledWith(connection, "andria/My product", file);
   expect(mocks.request).toHaveBeenCalledWith("POST", "/api/products", expect.objectContaining({
     name: "My product", category_id: "2", storage_url: "https://example.test/photo.png", is_public: "false",
   }));
@@ -92,6 +93,21 @@ it("requires a non-blank product name before uploading", async () => {
   expect(mocks.upload).not.toHaveBeenCalled();
 });
 
+it("prevents names that would change the path or be mistaken for another media type", async () => {
+  render(<FirebaseExportDialog {...props} onClose={vi.fn()} />);
+  fillConfig();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in with Google for Firebase" }));
+  await screen.findByText(/Firebase account/);
+  fireEvent.change(screen.getByLabelText("Gallery category"), { target: { value: "1" } });
+  fireEvent.change(screen.getByLabelText("Product name"), { target: { value: "folder/photo.png" } });
+  expect(screen.getByText(/Product names cannot contain/)).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Export image" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("Product name"), { target: { value: "photo.pdf" } });
+  expect(screen.getByText(/without a PDF or video extension/)).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Export image" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(mocks.upload).not.toHaveBeenCalled();
+});
+
 it("reports an uncertain database save and prevents an immediate duplicate upload", async () => {
   mocks.request.mockRejectedValue(new Error("Connection lost"));
   render(<FirebaseExportDialog {...props} onClose={vi.fn()} />);
@@ -102,7 +118,7 @@ it("reports an uncertain database save and prevents an immediate duplicate uploa
   await waitFor(() => expect((screen.getByRole("button", { name: "Export image" }) as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(screen.getByRole("button", { name: "Export image" }));
   const alert = await screen.findByRole("alert");
-  expect(within(alert).getByText(/Check Firebase at "andria\/id-photo.png" and your gallery/)).toBeTruthy();
+  expect(within(alert).getByText(/Check Firebase at "photo.png" and your gallery/)).toBeTruthy();
   expect((screen.getByRole("button", { name: "Export image" }) as HTMLButtonElement).disabled).toBe(true);
   expect(mocks.upload).toHaveBeenCalledOnce();
 });
