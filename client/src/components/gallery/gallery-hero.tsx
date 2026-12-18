@@ -113,11 +113,11 @@ export function GalleryHero({ item, items, onOpen, onSelect, showDetailsLink = t
           >
             <Eye className="h-5 w-5" />
           </Button>
-          {item.kind === "image" && item.localFile && onExportImage && (
+          {item.kind !== "video" && item.localFile && onExportImage && (
             <Button
               onClick={() => { if (item.localFile) onExportImage(item.localFile); }}
-              aria-label="Export image to Firebase"
-              title="Export image to Firebase"
+              aria-label={`Export ${item.kind === "pdf" ? "PDF" : "image"} to Firebase`}
+              title={`Export ${item.kind === "pdf" ? "PDF" : "image"} to Firebase`}
               className="h-10 w-10 rounded-full bg-white p-0 text-black hover:bg-white/90"
             >
               <Upload className="h-5 w-5" />

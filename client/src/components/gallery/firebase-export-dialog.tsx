@@ -66,7 +66,9 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
   const [error, setError] = useState<string | null>(null);
   const [attemptedPath, setAttemptedPath] = useState<string | null>(null);
   const options = categoryOptions(categories);
-  const nameError = firebaseImageNameError(productName);
+  const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+  const mediaLabel = isPdf ? "PDF" : "image";
+  const nameError = firebaseImageNameError(productName, isPdf);
 
   useEffect(() => {
     mounted.current = true;
@@ -226,7 +228,7 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
     let uploadStarted = false;
     try {
       const name = productName.trim();
-      path = firebaseImagePath(folder, name);
+      path = firebaseImagePath(folder, name, isPdf);
       uploadStarted = true;
       const url = await uploadFirebaseImage(connection, path, file);
       setAttemptedPath(path);
@@ -235,7 +237,7 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
         is_public: "false", storage_url: url,
       });
       await queryClient.invalidateQueries({ queryKey: ["/api/products"] });
-      toast({ title: "Image exported", description: "The image was saved to Firebase and added to your gallery." });
+      toast({ title: `${isPdf ? "PDF" : "Image"} exported`, description: `The ${mediaLabel} was saved to Firebase and added to your gallery.` });
       onClose();
     } catch (err) {
       if (uploadStarted && path) setAttemptedPath(path);
@@ -257,8 +259,8 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto" onInteractOutside={(event) => { if (busy) event.preventDefault(); }} onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}>
         <DialogHeader>
-          <DialogTitle>Export image to Firebase</DialogTitle>
-          <DialogDescription>Export {file.name} as a private gallery item. Anyone with its Firebase download link can view the image.</DialogDescription>
+          <DialogTitle>Export {mediaLabel} to Firebase</DialogTitle>
+          <DialogDescription>Export {file.name} as a private gallery item. Anyone with its Firebase download link can view the {mediaLabel}.</DialogDescription>
         </DialogHeader>
         {!connection ? (
           <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void signIn(); }}>
@@ -298,7 +300,7 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
             <div className="space-y-2">
               <label htmlFor="export-product-name" className="text-sm font-medium">Product name</label>
               <Input id="export-product-name" required value={productName} disabled={busy} onChange={(event) => setProductName(event.target.value)} />
-              <p className="text-xs text-muted-foreground">This name is also used as the Firebase filename.</p>
+              <p className="text-xs text-muted-foreground">{isPdf ? "This name is used as the Firebase filename, with a .pdf extension." : "This name is also used as the Firebase filename."}</p>
               {nameError && <p className="text-sm text-destructive">{nameError}</p>}
             </div>
             <div className="space-y-2">
@@ -310,7 +312,7 @@ export function FirebaseExportDialog({ file, categories, categoriesAvailable, us
               {!categoriesAvailable ? <p role="alert" className="text-sm text-destructive">Gallery categories could not be loaded. Close this dialog and try again.</p>
                 : !options.length && <p className="text-sm text-muted-foreground">Create a visible gallery category before exporting.</p>}
             </div>
-            <Button disabled={busy || listing || !category || !!nameError || !!attemptedPath || folderInput.replace(/^\/+|\/+$/g, "") !== folder} onClick={() => void exportImage()}>{busy ? "Exporting..." : "Export image"}</Button>
+            <Button disabled={busy || listing || !category || !!nameError || !!attemptedPath || folderInput.replace(/^\/+|\/+$/g, "") !== folder} onClick={() => void exportImage()}>{busy ? "Exporting..." : `Export ${mediaLabel}`}</Button>
           </div>
         )}
         {error && <p role="alert" className="break-words text-sm text-destructive">{error}</p>}

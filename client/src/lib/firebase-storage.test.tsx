@@ -70,3 +70,22 @@ it("rejects names that would change the path or make the gallery misidentify the
   expect(() => firebaseImagePath("andria", "photo.pdf")).toThrow("PDF or video");
   expect(() => firebaseImagePath("andria", "photo.mp4")).toThrow("PDF or video");
 });
+
+it("keeps a PDF extension on exported PDF paths", () => {
+  expect(firebaseImagePath("andria", "Plan", true)).toBe("andria/Plan.pdf");
+  expect(firebaseImagePath("andria", "Plan.PDF", true)).toBe("andria/Plan.PDF");
+  expect(() => firebaseImagePath("andria", "other/plan.pdf", true)).toThrow("cannot contain");
+});
+
+it("uploads PDFs with PDF metadata even when the browser omits the type", async () => {
+  const connection = { app: mocks.app, auth: mocks.auth, storage: mocks.storage, account: "user" } as never;
+  const file = new File(["pdf"], "plan.pdf");
+  mocks.ref.mockImplementation((_storage, path) => ({ path }));
+  mocks.upload.mockResolvedValue({});
+  mocks.url.mockResolvedValue("https://example.test/plan.pdf");
+  expect(await uploadFirebaseImage(connection, "andria/plan.pdf", file)).toBe("https://example.test/plan.pdf");
+  expect(mocks.upload).toHaveBeenCalledWith({ path: "andria/plan.pdf" }, file, { contentType: "application/pdf" });
+  const genericFile = new File(["pdf"], "plan.pdf", { type: "application/octet-stream" });
+  await uploadFirebaseImage(connection, "andria/plan.pdf", genericFile);
+  expect(mocks.upload).toHaveBeenLastCalledWith({ path: "andria/plan.pdf" }, genericFile, { contentType: "application/pdf" });
+});

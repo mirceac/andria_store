@@ -49,7 +49,7 @@ beforeEach(() => {
   mocks.connect.mockResolvedValue(connection);
   mocks.disconnect.mockResolvedValue(undefined);
   mocks.list.mockResolvedValue({ folders: [{ name: "andria", path: "andria" }, { name: "other", path: "other" }] });
-  mocks.path.mockImplementation((folder: string, name: string) => [folder, name].filter(Boolean).join("/"));
+  mocks.path.mockImplementation((folder: string, name: string, isPdf: boolean) => [folder, isPdf && !/\.pdf$/i.test(name) ? `${name}.pdf` : name].filter(Boolean).join("/"));
   mocks.upload.mockResolvedValue("https://example.test/photo.png");
   mocks.request.mockResolvedValue({});
   mocks.invalidate.mockResolvedValue(undefined);
@@ -115,7 +115,7 @@ it("signs in, navigates Firebase folders and saves an image in the selected data
   await waitFor(() => expect((screen.getByRole("button", { name: "Export image" }) as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(screen.getByRole("button", { name: "Export image" }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
-  expect(mocks.path).toHaveBeenCalledWith("andria", "My product");
+  expect(mocks.path).toHaveBeenCalledWith("andria", "My product", false);
   expect(mocks.upload).toHaveBeenCalledWith(connection, "andria/My product", file);
   expect(mocks.request).toHaveBeenCalledWith("POST", "/api/products", expect.objectContaining({
     name: "My product", category_id: "2", storage_url: "https://example.test/photo.png", is_public: "false",
@@ -123,6 +123,22 @@ it("signs in, navigates Firebase folders and saves an image in the selected data
   expect(mocks.invalidate).toHaveBeenCalledWith({ queryKey: ["/api/products"] });
   view.unmount();
   expect(mocks.disconnect).toHaveBeenCalledWith(connection);
+});
+
+it("exports a PDF with an extension even when its product name has none", async () => {
+  const pdf = new File(["pdf"], "plan.pdf", { type: "application/pdf" });
+  const close = vi.fn();
+  render(<FirebaseExportDialog {...props} file={pdf} onClose={close} />);
+  fillConfig();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in with Google for Firebase" }));
+  await screen.findByText(/Firebase account/);
+  fireEvent.change(screen.getByLabelText("Product name"), { target: { value: "Floor plan" } });
+  fireEvent.change(screen.getByLabelText("Gallery category"), { target: { value: "1" } });
+  await waitFor(() => expect((screen.getByRole("button", { name: "Export PDF" }) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+  await waitFor(() => expect(close).toHaveBeenCalledOnce());
+  expect(mocks.upload).toHaveBeenCalledWith(connection, "Floor plan.pdf", pdf);
+  expect(mocks.request).toHaveBeenCalledWith("POST", "/api/products", expect.objectContaining({ name: "Floor plan", is_public: "false" }));
 });
 
 it("requires a non-blank product name before uploading", async () => {

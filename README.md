@@ -43,9 +43,9 @@ DATABASE_URL=postgresql://user:password@localhost:5432/your_database
 STRIPE_SECRET_KEY=your_stripe_secret_key
 ```
 
-### Firebase image export
+### Firebase image and PDF export
 
-To export an image from the local-folder gallery, enter the Firebase web app's
+To export an image or PDF from the local-folder gallery, enter the Firebase web app's
 API key, auth domain, project ID, storage bucket, and app ID in the export
 dialog. Find these in Firebase Console under Project settings > Your apps.
 The supplied project's bucket is `andria-68fd6.firebasestorage.app`. These are
@@ -78,17 +78,20 @@ exists.
 
 Sign in to the app and select **Local folder** in the gallery's display settings.
 Choose a local folder or photos, then use the export button next to **View**
-on an image. Enter the web configuration and sign in through the Google popup
+on an image or PDF. Enter the web configuration and sign in through the Google popup
 with an authorized account. If the bucket has exactly one top-level folder,
 the app opens it automatically; otherwise, browse or enter a bucket folder.
 Enter a product name and select a gallery category. The app uploads the
-image using the entered product name as the Firebase filename and creates a
+file using the entered product name as the Firebase filename and creates a
 private product with that name, price zero, and the Firebase download URL.
-The name cannot contain slashes or end in a PDF or video extension. Uploading
+The name cannot contain slashes. Image names cannot end in a PDF or video extension;
+PDF filenames automatically receive a `.pdf` extension when needed. Uploading
 replaces an existing file with the same name in the selected folder.
 Firebase download URLs are bearer links: anyone with the URL can view the
-image, even when the gallery item is private. The Firebase session is held in
+file, even when the gallery item is private. The Firebase session is held in
 memory for the export dialog and signed out when it closes.
+PDF viewing in the gallery may also require the bucket's CORS configuration to
+allow browser GET requests from the app's origin.
 
 If the upload or database save reports an error, check the displayed Firebase
 path and gallery before retrying. An interrupted request may have completed,

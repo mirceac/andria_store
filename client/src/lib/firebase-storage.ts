@@ -70,29 +70,32 @@ export async function listFirebaseFolders(connection: FirebaseConnection, path: 
   return { folders: result.prefixes.map((folder) => ({ name: folder.name, path: folder.fullPath })), nextPageToken: result.nextPageToken };
 }
 
-export function firebaseImageNameError(name: string): string | null {
+export function firebaseImageNameError(name: string, isPdf = false): string | null {
   if (!name.trim()) return "Enter a product name.";
   if (/[\\/]/.test(name)) return "Product names cannot contain / or \\.";
-  if (/\.(pdf|mp4|m4v|webm|mov|ogv|ogg)$/i.test(name.trim())) {
+  if (!isPdf && /\.(pdf|mp4|m4v|webm|mov|ogv|ogg)$/i.test(name.trim())) {
     return "Use a name without a PDF or video extension for this image.";
   }
   return null;
 }
 
-export function firebaseImagePath(folder: string, name: string) {
-  const error = firebaseImageNameError(name);
+export function firebaseImagePath(folder: string, name: string, isPdf = false) {
+  const error = firebaseImageNameError(name, isPdf);
   if (error) throw new Error(error);
-  return [folder.replace(/^\/+|\/+$/g, ""), name].filter(Boolean).join("/");
+  const filename = isPdf && !/\.pdf$/i.test(name) ? `${name}.pdf` : name;
+  return [folder.replace(/^\/+|\/+$/g, ""), filename].filter(Boolean).join("/");
 }
 
 export async function uploadFirebaseImage(connection: FirebaseConnection, path: string, file: File) {
   const image = ref(connection.storage, path);
   const extensions: Record<string, string> = {
     avif: "image/avif", bmp: "image/bmp", gif: "image/gif", jpeg: "image/jpeg",
-    jpg: "image/jpeg", png: "image/png", svg: "image/svg+xml", webp: "image/webp",
+    jpg: "image/jpeg", png: "image/png", svg: "image/svg+xml", webp: "image/webp", pdf: "application/pdf",
   };
-  const contentType = file.type || extensions[file.name.split(".").pop()?.toLowerCase() ?? ""];
-  if (!contentType?.startsWith("image/")) throw new Error("The selected file is not a supported image.");
+  const contentType = file.type === "application/pdf" || (!file.type.startsWith("image/") && /\.pdf$/i.test(file.name))
+    ? "application/pdf"
+    : file.type || extensions[file.name.split(".").pop()?.toLowerCase() ?? ""];
+  if (!contentType?.startsWith("image/") && contentType !== "application/pdf") throw new Error("The selected file is not a supported image or PDF.");
   await uploadBytes(image, file, { contentType });
   return getDownloadURL(image);
 }
