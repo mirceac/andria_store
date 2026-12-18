@@ -9,7 +9,6 @@ export function canViewInGallery(product: SelectProduct, user: SelectUser | null
   return Boolean(isOwner || (user?.is_admin && product.user_id === null));
 }
 
-// "video" is reserved for the planned video support
 export type GalleryMediaKind = "image" | "pdf" | "video";
 
 export type GalleryItem = {
@@ -42,6 +41,20 @@ const looksLikeVideo = (url: string) => {
   }
 };
 
+export function getStorageGalleryItem(product: SelectProduct): GalleryItem | null {
+  const url = product.storage_url;
+  if (!url) return null;
+  const isPrivate = product.is_public === false;
+  if (looksLikePdf(url)) {
+    return { product, kind: "pdf", isPrivate, thumbUrl: url, fullUrl: url };
+  }
+  if (looksLikeVideo(url)) {
+    return { product, kind: "video", isPrivate, thumbUrl: url, fullUrl: url };
+  }
+  const proxy = `/api/proxy/image?url=${encodeURIComponent(url)}`;
+  return { product, kind: "image", isPrivate, thumbUrl: `${proxy}&thumbnail=1`, fullUrl: proxy };
+}
+
 // Same media priority used across the app: image file, image db, pdf file, pdf db, external url
 export function getGalleryItem(product: SelectProduct): GalleryItem | null {
   const version = product.updated_at ? new Date(product.updated_at).getTime() : 0;
@@ -63,16 +76,5 @@ export function getGalleryItem(product: SelectProduct): GalleryItem | null {
     return { product, kind: "pdf", isPrivate, thumbUrl: url, fullUrl: url };
   }
 
-  if (product.storage_url) {
-    if (looksLikePdf(product.storage_url)) {
-      return { product, kind: "pdf", isPrivate, thumbUrl: product.storage_url, fullUrl: product.storage_url };
-    }
-    if (looksLikeVideo(product.storage_url)) {
-      return { product, kind: "video", isPrivate, thumbUrl: product.storage_url, fullUrl: product.storage_url };
-    }
-    const proxy = `/api/proxy/image?url=${encodeURIComponent(product.storage_url)}`;
-    return { product, kind: "image", isPrivate, thumbUrl: `${proxy}&thumbnail=1`, fullUrl: proxy };
-  }
-
-  return null;
+  return getStorageGalleryItem(product);
 }

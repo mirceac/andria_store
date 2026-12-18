@@ -20,7 +20,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { ExternalUrlThumbnail } from "@/components/external-url-thumbnail";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -74,9 +73,10 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { PDFViewerDialog } from "@/components/pdf-viewer-dialog";
-import { ImageViewerDialog } from "@/components/image-viewer-dialog";
+import { GalleryViewer } from "@/components/gallery/gallery-viewer";
+import { VideoThumbnail } from "@/components/gallery/video-thumbnail";
 import { getPdfUrl, checkPdfAvailability } from "@/lib/pdf-worker";
+import { getStorageGalleryItem, type GalleryItem } from "@/lib/gallery-media";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { PDFThumbnail } from "@/components/pdf-thumbnail";
@@ -121,11 +121,12 @@ export default function AdminProductsPage() {
     null
   );
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [selectedPdf, setSelectedPdf] = useState<string | null>(null);
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [isPdfViewerOpen, setIsPdfViewerOpen] = useState(false);
-  const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
+  const [selectedMedia, setSelectedMedia] = useState<GalleryItem | null>(null);
   const [pdfAvailable, setPdfAvailable] = useState(false);
+
+  const openMedia = (product: SelectProduct, kind: "image" | "pdf", url: string) => {
+    setSelectedMedia({ product, kind, thumbUrl: url, fullUrl: url, isPrivate: product.is_public === false });
+  };
 
   // Add these states
   const [currentPage, setCurrentPage] = useState(1);
@@ -138,9 +139,6 @@ export default function AdminProductsPage() {
   // Add a timestamp state to force refreshes
   const [refreshTimestamp, setRefreshTimestamp] = useState(Date.now());
   
-  // Add a state to track failed image loads
-  const [failedImageUrls, setFailedImageUrls] = useState<Set<string>>(new Set());
-
   // Add this after other state declarations (around line 60)
   const [storageToRemove, setStorageToRemove] = useState<{
     productId: number;
@@ -528,8 +526,6 @@ export default function AdminProductsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/products"] });
-      // Clear the failed URLs cache
-      setFailedImageUrls(new Set());
       toast({
         title: "Product created",
         description: "The product has been created successfully.",
@@ -574,8 +570,6 @@ export default function AdminProductsPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/products"] });
       // Add this line to update the timestamp
       setRefreshTimestamp(Date.now());
-      // Clear the failed URLs cache
-      setFailedImageUrls(new Set());
       toast({
         title: "Product updated",
         description: "The product has been updated successfully.",
@@ -604,8 +598,6 @@ export default function AdminProductsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/products"] });
-      // Clear the failed URLs cache
-      setFailedImageUrls(new Set());
       toast({
         title: "Product deleted",
         description: "The product has been removed successfully.",
@@ -666,8 +658,6 @@ export default function AdminProductsPage() {
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/products"] });
       setRefreshTimestamp(Date.now()); // Force re-render
-      // Clear the failed URLs cache
-      setFailedImageUrls(new Set());
       toast({
         title: "Storage removed",
         description: `Successfully removed ${getStorageLabel(variables.type)} from product.`,
@@ -1550,22 +1540,17 @@ export default function AdminProductsPage() {
             </TableHeader>
             <TableBody>
               {products &&
-                paginateProducts(sortProducts(filterProductsByCategory(products))).map((product, index) => (
+                paginateProducts(sortProducts(filterProductsByCategory(products))).map((product, index) => {
+                  const storageItem = getStorageGalleryItem(product);
+                  return (
                   <TableRow key={product.id}>
                     {/* Image File column */}
                     <TableCell className="px-0 text-center align-middle w-[60px]">
                       {product.image_file ? (
                         <div className="relative">
-                          <ImageThumbnail
-                            productId={product.id}
-                            imageUrl={`${product.image_file}?v=${refreshTimestamp}`}
-                            imageData={null}
-                            alt={product.name}
-                            onClick={() => {
-                              setSelectedImage(product.image_file);
-                              setIsImageViewerOpen(true);
-                            }}
-                          />
+                          <button type="button" aria-label={`View ${product.name} image file`} onClick={() => openMedia(product, "image", `${product.image_file}?v=${refreshTimestamp}`)}>
+                            <div className="pointer-events-none"><ImageThumbnail productId={product.id} imageUrl={`${product.image_file}?v=${refreshTimestamp}`} imageData={null} alt={product.name} showTryDirect={false} /></div>
+                          </button>
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -1601,16 +1586,9 @@ export default function AdminProductsPage() {
                     <TableCell className="px-0 text-center align-middle w-[60px]">
                       {product.image_data ? (
                         <div className="relative">
-                          <ImageThumbnail
-                            productId={product.id}
-                            imageUrl={`/api/products/${product.id}/img?v=${refreshTimestamp}`}
-                            imageData={null}
-                            alt={product.name}
-                            onClick={() => {
-                              setSelectedImage(`/api/products/${product.id}/img?v=${refreshTimestamp}`);
-                              setIsImageViewerOpen(true);
-                            }}
-                          />
+                          <button type="button" aria-label={`View ${product.name} image database`} onClick={() => openMedia(product, "image", `/api/products/${product.id}/img?v=${refreshTimestamp}`)}>
+                            <div className="pointer-events-none"><ImageThumbnail productId={product.id} imageUrl={`/api/products/${product.id}/img?v=${refreshTimestamp}`} imageData={null} alt={product.name} showTryDirect={false} /></div>
+                          </button>
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -1640,13 +1618,9 @@ export default function AdminProductsPage() {
                     <TableCell className="px-0 text-center align-middle w-[60px]">
                       {product.pdf_file ? (
                         <div className="relative">
-                          <PDFThumbnail
-                            pdfUrl={`${product.pdf_file}?v=${refreshTimestamp}`}
-                            onClick={() => {
-                              setSelectedPdf(`${product.pdf_file}?v=${refreshTimestamp}`);
-                              setIsPdfViewerOpen(true);
-                            }}
-                          />
+                          <button type="button" aria-label={`View ${product.name} PDF file`} onClick={() => openMedia(product, "pdf", `${product.pdf_file}?v=${refreshTimestamp}`)}>
+                            <div className="pointer-events-none"><PDFThumbnail pdfUrl={`${product.pdf_file}?v=${refreshTimestamp}`} showTryDirect={false} /></div>
+                          </button>
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -1676,13 +1650,9 @@ export default function AdminProductsPage() {
                     <TableCell className="px-0 text-center align-middle w-[60px]">
                       {product.pdf_data ? (
                         <div className="relative">
-                          <PDFThumbnail
-                            pdfUrl={`/api/products/${product.id}/pdf?v=${refreshTimestamp}`}
-                            onClick={() => {
-                              setSelectedPdf(`/api/products/${product.id}/pdf?v=${refreshTimestamp}`);
-                              setIsPdfViewerOpen(true);
-                            }}
-                          />
+                          <button type="button" aria-label={`View ${product.name} PDF database`} onClick={() => openMedia(product, "pdf", `/api/products/${product.id}/pdf?v=${refreshTimestamp}`)}>
+                            <div className="pointer-events-none"><PDFThumbnail pdfUrl={`/api/products/${product.id}/pdf?v=${refreshTimestamp}`} showTryDirect={false} /></div>
+                          </button>
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -1710,83 +1680,25 @@ export default function AdminProductsPage() {
 
                     {/* Storage URL column */}
                     <TableCell className="px-0 text-center align-middle" style={{ width: '130px', height: '182px' }}>
-                      {product.storage_url ? (
+                      {product.storage_url && storageItem ? (
                         <div className="relative">
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <Button
+                                  type="button"
                                   variant="ghost"
-                                  className="p-0"
+                                  className="relative overflow-hidden p-0"
                                   style={{ width: '130px', height: '182px' }}
-                                  onClick={() => {
-                                    // Try to determine if it's an image or a PDF
-                                    // First, check if the URL has a common image extension (handle query parameters)
-                                    const hasImageExtension = product.storage_url && product.storage_url.match(/\.(jpeg|jpg|gif|png|webp|bmp|svg)(\?|$)/i);
-                                    
-                                    // Second, if it doesn't have a known image extension but has .pdf, it's a PDF
-                                    const hasPdfExtension = product.storage_url && product.storage_url.match(/\.(pdf)(\?|$)/i);
-                                    
-                                    // Third, try to guess by checking if the URL contains image-related keywords
-                                    const looksLikeImage = product.storage_url && 
-                                      (product.storage_url.includes('image') || 
-                                       product.storage_url.includes('img') || 
-                                       product.storage_url.includes('photo') ||
-                                       product.storage_url.includes('picture'));
-                                    
-                                    // Determine if we should treat it as an image
-                                    const isImage = hasImageExtension || (!hasPdfExtension && looksLikeImage);
-                                    
-                                    console.log('URL type detection:', {
-                                      url: product.storage_url,
-                                      hasImageExtension,
-                                      hasPdfExtension,
-                                      looksLikeImage,
-                                      treatAsImage: isImage
-                                    });
-                                    
-                                    // Always use the proxy URL for external URLs
-                                    const proxyUrl = `/api/proxy/image?url=${encodeURIComponent(product.storage_url || '')}`;
-                                    
-                                    if (isImage) {
-                                      setSelectedImage(proxyUrl);
-                                      setIsImageViewerOpen(true);
-                                    } else {
-                                      // For PDFs, we try direct URL first
-                                      setSelectedPdf(product.storage_url);
-                                      setIsPdfViewerOpen(true);
-                                    }
-                                  }}
+                                  aria-label={`View ${product.name} ${storageItem.kind}`}
+                                  onClick={() => setSelectedMedia(storageItem)}
                                 >
-                                  {product.storage_url && (
-                                    // Check PDF first, then image
-                                    (product.storage_url.match(/\.(pdf)(\?|$)/i) ||
-                                     product.storage_url.includes('pdf') ||
-                                     product.storage_url.includes('document')) ? (
-                                      <PDFThumbnail
-                                        pdfUrl={product.storage_url}
-                                        width={130}
-                                        height={182}
-                                      />
-                                    ) : (product.storage_url.match(/\.(jpeg|jpg|gif|png|webp|bmp|svg)(\?|$)/i) || 
-                                         (product.storage_url.includes('image') || 
-                                          product.storage_url.includes('img') || 
-                                          product.storage_url.includes('photo') ||
-                                          product.storage_url.includes('picture'))) ? (
-                                      <ExternalUrlThumbnail
-                                        url={product.storage_url}
-                                        width={130}
-                                        height={182}
-                                        className=""
-                                      />
-                                    ) : (
-                                      <ExternalUrlThumbnail
-                                        url={product.storage_url}
-                                        width={130}
-                                        height={182}
-                                        className=""
-                                      />
-                                    )
+                                  {storageItem.kind === "pdf" ? (
+                                    <div className="pointer-events-none"><PDFThumbnail pdfUrl={storageItem.thumbUrl} width={130} height={182} showTryDirect={false} /></div>
+                                  ) : storageItem.kind === "video" ? (
+                                    <VideoThumbnail key={storageItem.fullUrl} src={storageItem.thumbUrl} />
+                                  ) : (
+                                    <div className="pointer-events-none"><ImageThumbnail productId={product.id} imageUrl={storageItem.thumbUrl} imageData={null} alt={product.name} showTryDirect={false} /></div>
                                   )}
                                 </Button>
                               </TooltipTrigger>
@@ -1794,30 +1706,7 @@ export default function AdminProductsPage() {
                                 <div className="text-xs text-left">
                                   <p className="font-semibold">External URL:</p>
                                   <p className="break-all">{product.storage_url}</p>
-                                  {// Check PDF first, then image
-                                   !(product.storage_url.match(/\.(pdf)(\?|$)/i) ||
-                                     product.storage_url.includes('pdf') ||
-                                     product.storage_url.includes('document')) &&
-                                   (product.storage_url.match(/\.(jpeg|jpg|gif|png|webp|bmp|svg)(\?|$)/i) || 
-                                    (product.storage_url.includes('image') || 
-                                     product.storage_url.includes('img') || 
-                                     product.storage_url.includes('photo') ||
-                                     product.storage_url.includes('picture'))) ? (
-                                    <div className="mt-1">
-                                      <p className="text-amber-600 dark:text-amber-300 font-medium">
-                                        {failedImageUrls.has(product.storage_url || '') ? 
-                                          "⚠️ This image could not be loaded." : 
-                                          "Click to view full image"}
-                                      </p>
-                                      {failedImageUrls.has(product.storage_url || '') && (
-                                        <ul className="text-gray-500 dark:text-muted-foreground mt-1 list-disc pl-3 text-[10px]">
-                                          <li>The URL might be private or restricted</li>
-                                          <li>The image format might not be supported (HEIC/HEIF)</li>
-                                          <li>The server might be blocking external access</li>
-                                        </ul>
-                                      )}
-                                    </div>
-                                  ) : null}
+                                  <p className="mt-1 text-amber-600 dark:text-amber-300 font-medium">Click to view {storageItem.kind}</p>
                                 </div>
                               </TooltipContent>
                             </Tooltip>
@@ -1846,8 +1735,6 @@ export default function AdminProductsPage() {
                                         });
                                         // Force refresh of the data
                                         setRefreshTimestamp(Date.now());
-                                        // Clear the failed URLs cache
-                                        setFailedImageUrls(new Set());
                                       })
                                       .catch(err => {
                                         console.error("Error removing storage URL:", err);
@@ -2048,7 +1935,8 @@ export default function AdminProductsPage() {
                       </div>
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
             </TableBody>
           </Table>
 
@@ -2090,17 +1978,15 @@ export default function AdminProductsPage() {
         </div>
       </div>
 
-      <PDFViewerDialog
-        open={isPdfViewerOpen}
-        onOpenChange={setIsPdfViewerOpen}
-        pdfUrl={selectedPdf}
-      />
-
-      <ImageViewerDialog
-        open={isImageViewerOpen}
-        onOpenChange={setIsImageViewerOpen}
-        url={selectedImage}
-      />
+      {selectedMedia && (
+        <GalleryViewer
+          items={[selectedMedia]}
+          index={0}
+          onIndexChange={() => {}}
+          onClose={() => setSelectedMedia(null)}
+          showDetailsLink={false}
+        />
+      )}
 
       {/* Confirmation Dialog for Storage Removal */}
       <AlertDialog

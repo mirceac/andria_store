@@ -20,7 +20,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { ExternalUrlThumbnail } from "@/components/external-url-thumbnail";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -73,9 +72,10 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { PDFViewerDialog } from "@/components/pdf-viewer-dialog";
-import { ImageViewerDialog } from "@/components/image-viewer-dialog";
+import { GalleryViewer } from "@/components/gallery/gallery-viewer";
+import { VideoThumbnail } from "@/components/gallery/video-thumbnail";
 import { PDFThumbnail } from "@/components/pdf-thumbnail";
+import { getStorageGalleryItem, type GalleryItem } from "@/lib/gallery-media";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -114,16 +114,17 @@ export default function ProfilePage() {
   const isMobile = useIsMobile();
   const [selectedProduct, setSelectedProduct] = useState<SelectProduct | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [selectedPdf, setSelectedPdf] = useState<string | null>(null);
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [isPdfViewerOpen, setIsPdfViewerOpen] = useState(false);
-  const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
+  const [selectedMedia, setSelectedMedia] = useState<GalleryItem | null>(null);
   const [refreshTimestamp, setRefreshTimestamp] = useState(Date.now());
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>(() => {
     const params = new URLSearchParams(window.location.search);
     return params.get('category') || 'all';
   });
   const [nameSortOrder, setNameSortOrder] = useState<'none' | 'asc' | 'desc'>('none');
+
+  const openMedia = (product: SelectProduct, kind: "image" | "pdf", url: string) => {
+    setSelectedMedia({ product, kind, thumbUrl: url, fullUrl: url, isPrivate: product.is_public === false });
+  };
 
   // Redirect if not authenticated
   if (!user) {
@@ -1110,22 +1111,17 @@ export default function ProfilePage() {
                   </TableCell>
                 </TableRow>
               ) : (
-                sortedProducts?.map((product) => (
+                sortedProducts?.map((product) => {
+                  const storageItem = getStorageGalleryItem(product);
+                  return (
                   <TableRow key={product.id}>
                     {/* Image File column */}
                     <TableCell className="px-0 text-center align-middle w-[60px]">
                       {product.image_file ? (
                         <div className="relative">
-                          <ImageThumbnail
-                            productId={product.id}
-                            imageUrl={`${product.image_file}?v=${refreshTimestamp}`}
-                            imageData={null}
-                            alt={product.name}
-                            onClick={() => {
-                              setSelectedImage(product.image_file);
-                              setIsImageViewerOpen(true);
-                            }}
-                          />
+                          <button type="button" aria-label={`View ${product.name} image file`} onClick={() => openMedia(product, "image", `${product.image_file}?v=${refreshTimestamp}`)}>
+                            <div className="pointer-events-none"><ImageThumbnail productId={product.id} imageUrl={`${product.image_file}?v=${refreshTimestamp}`} imageData={null} alt={product.name} showTryDirect={false} /></div>
+                          </button>
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -1155,16 +1151,9 @@ export default function ProfilePage() {
                     <TableCell className="px-0 text-center align-middle w-[60px]">
                       {product.image_data ? (
                         <div className="relative">
-                          <ImageThumbnail
-                            productId={product.id}
-                            imageUrl={`/api/products/${product.id}/img?v=${refreshTimestamp}`}
-                            imageData={null}
-                            alt={product.name}
-                            onClick={() => {
-                              setSelectedImage(`/api/products/${product.id}/img`);
-                              setIsImageViewerOpen(true);
-                            }}
-                          />
+                          <button type="button" aria-label={`View ${product.name} image database`} onClick={() => openMedia(product, "image", `/api/products/${product.id}/img?v=${refreshTimestamp}`)}>
+                            <div className="pointer-events-none"><ImageThumbnail productId={product.id} imageUrl={`/api/products/${product.id}/img?v=${refreshTimestamp}`} imageData={null} alt={product.name} showTryDirect={false} /></div>
+                          </button>
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -1194,13 +1183,9 @@ export default function ProfilePage() {
                     <TableCell className="px-0 text-center align-middle w-[60px]">
                       {product.pdf_file ? (
                         <div className="relative">
-                          <PDFThumbnail
-                            pdfUrl={`${product.pdf_file}?v=${refreshTimestamp}`}
-                            onClick={() => {
-                              setSelectedPdf(product.pdf_file);
-                              setIsPdfViewerOpen(true);
-                            }}
-                          />
+                          <button type="button" aria-label={`View ${product.name} PDF file`} onClick={() => openMedia(product, "pdf", `${product.pdf_file}?v=${refreshTimestamp}`)}>
+                            <div className="pointer-events-none"><PDFThumbnail pdfUrl={`${product.pdf_file}?v=${refreshTimestamp}`} showTryDirect={false} /></div>
+                          </button>
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -1230,13 +1215,9 @@ export default function ProfilePage() {
                     <TableCell className="px-0 text-center align-middle w-[60px]">
                       {product.pdf_data ? (
                         <div className="relative">
-                          <PDFThumbnail
-                            pdfUrl={`/api/products/${product.id}/pdf?v=${refreshTimestamp}`}
-                            onClick={() => {
-                              setSelectedPdf(`/api/products/${product.id}/pdf`);
-                              setIsPdfViewerOpen(true);
-                            }}
-                          />
+                          <button type="button" aria-label={`View ${product.name} PDF database`} onClick={() => openMedia(product, "pdf", `/api/products/${product.id}/pdf?v=${refreshTimestamp}`)}>
+                            <div className="pointer-events-none"><PDFThumbnail pdfUrl={`/api/products/${product.id}/pdf?v=${refreshTimestamp}`} showTryDirect={false} /></div>
+                          </button>
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -1264,21 +1245,23 @@ export default function ProfilePage() {
 
                     {/* Storage URL column */}
                     <TableCell className="px-0 text-center align-middle w-[60px]">
-                      {product.storage_url ? (
-                        <ExternalUrlThumbnail
-                          url={product.storage_url}
-                          width={130}
-                          height={182}
-                          onClick={() => {
-                            if (product.storage_url?.match(/\.pdf$/i)) {
-                              setSelectedPdf(product.storage_url);
-                              setIsPdfViewerOpen(true);
-                            } else {
-                              setSelectedImage(product.storage_url);
-                              setIsImageViewerOpen(true);
-                            }
-                          }}
-                        />
+                      {storageItem ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className="relative overflow-hidden p-0"
+                          style={{ width: '130px', height: '182px' }}
+                          aria-label={`View ${product.name} ${storageItem.kind}`}
+                          onClick={() => setSelectedMedia(storageItem)}
+                        >
+                          {storageItem.kind === "pdf" ? (
+                            <div className="pointer-events-none"><PDFThumbnail pdfUrl={storageItem.thumbUrl} width={130} height={182} showTryDirect={false} /></div>
+                          ) : storageItem.kind === "video" ? (
+                            <VideoThumbnail key={storageItem.fullUrl} src={storageItem.thumbUrl} />
+                          ) : (
+                            <div className="pointer-events-none"><ImageThumbnail productId={product.id} imageUrl={storageItem.thumbUrl} imageData={null} alt={product.name} showTryDirect={false} /></div>
+                          )}
+                        </Button>
                       ) : (
                         <XCircle className="h-4 w-4 mx-auto text-gray-300 dark:text-muted-foreground" />
                       )}
@@ -1451,7 +1434,8 @@ export default function ProfilePage() {
                       </div>
                     </TableCell>
                   </TableRow>
-                ))
+                  );
+                })
               );
             })()}
             </TableBody>
@@ -1459,17 +1443,15 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      <PDFViewerDialog
-        open={isPdfViewerOpen}
-        onOpenChange={setIsPdfViewerOpen}
-        pdfUrl={selectedPdf}
-      />
-
-      <ImageViewerDialog
-        open={isImageViewerOpen}
-        onOpenChange={setIsImageViewerOpen}
-        url={selectedImage}
-      />
+      {selectedMedia && (
+        <GalleryViewer
+          items={[selectedMedia]}
+          index={0}
+          onIndexChange={() => {}}
+          onClose={() => setSelectedMedia(null)}
+          showDetailsLink={false}
+        />
+      )}
 
       {/* Download Storage Selection Dialog */}
       <Dialog open={downloadDialogOpen} onOpenChange={setDownloadDialogOpen}>

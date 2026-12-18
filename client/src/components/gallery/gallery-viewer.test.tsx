@@ -101,6 +101,33 @@ it("loads external PDFs through the proxy while leaving same-origin PDFs direct"
   expect(screen.getByTestId("pdf-source").textContent).toBe(localPdf.fullUrl);
 });
 
+it("plays video in the gallery viewer", () => {
+  const url = "https://example.com/clip.mp4?token=abc";
+  const video: GalleryItem = {
+    kind: "video", product: { id: 1, name: "Clip" } as GalleryItem["product"],
+    thumbUrl: url, fullUrl: url, isPrivate: false,
+  };
+  render(<GalleryViewer items={[video]} index={0} onIndexChange={vi.fn()} onClose={vi.fn()} />);
+  const player = document.querySelector("video")!;
+  expect(player.getAttribute("src")).toBe(url);
+  expect(player.controls).toBe(true);
+  fireEvent.loadedData(player);
+  expect(screen.queryByRole("status", { name: "Loading media" })).toBeNull();
+});
+
+it("displays images with gallery zoom and rotation controls", () => {
+  const image: GalleryItem = {
+    kind: "image", product: { id: 1, name: "Photo" } as GalleryItem["product"],
+    thumbUrl: "/photo.jpg", fullUrl: "/photo.jpg", isPrivate: true,
+  };
+  render(<GalleryViewer items={[image]} index={0} onIndexChange={vi.fn()} onClose={vi.fn()} />);
+  const preview = screen.getByRole("img", { name: "Photo" });
+  fireEvent.load(preview);
+  fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+  fireEvent.click(screen.getByRole("button", { name: "Rotate image" }));
+  expect(preview.style.transform).toContain("scale(1.5) rotate(90deg)");
+});
+
 it("keeps large filmstrips bounded while scrolling and selecting distant items", async () => {
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(640);
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(80);
