@@ -25,6 +25,18 @@ export function getPdfUrl(productId: number): string {
   return `/api/products/${productId}/pdf`;
 }
 
+export function getPdfLoadUrl(url: string): string {
+  try {
+    const parsed = new URL(url, window.location.href);
+    if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.origin !== window.location.origin) {
+      return `/api/proxy/pdf?url=${encodeURIComponent(url)}`;
+    }
+  } catch (error) {
+    console.error('Invalid PDF URL:', error);
+  }
+  return url;
+}
+
 export async function checkPdfAvailability(productId: number): Promise<boolean> {
   try {
     const response = await fetch(getPdfUrl(productId));

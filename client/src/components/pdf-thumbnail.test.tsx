@@ -3,7 +3,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { PDFThumbnail } from "./pdf-thumbnail";
 import { VideoThumbnail } from "./gallery/video-thumbnail";
 
-vi.mock("@/lib/pdf-worker", () => ({ initPdfWorker: vi.fn() }));
+vi.mock("@/lib/pdf-worker", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/pdf-worker")>(),
+  initPdfWorker: vi.fn(),
+}));
 vi.mock("react-pdf", () => ({
   Document: ({ file }: { file: string }) => <div data-testid="pdf-source">{file}</div>,
   Page: () => null,
@@ -14,6 +17,14 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 it("loads a local PDF blob directly without a proxy or cache-busting parameters", () => {
   render(<PDFThumbnail pdfUrl="blob:http://localhost/example" />);
   expect(screen.getByTestId("pdf-source").textContent).toBe("blob:http://localhost/example");
+});
+
+it("loads an external PDF through the PDF proxy", () => {
+  const url = "https://example.com/plan.pdf?token=abc";
+  render(<PDFThumbnail pdfUrl={url} />);
+  expect(screen.getByTestId("pdf-source").textContent).toMatch(
+    new RegExp(`^/api/proxy/pdf\\?url=${encodeURIComponent(url)}&t=\\d+$`),
+  );
 });
 
 it("loads nearby PDF and video previews and releases them when they leave view", () => {

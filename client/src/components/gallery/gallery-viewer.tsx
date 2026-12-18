@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import type { GalleryItem } from "@/lib/gallery-media";
 import { enableHorizontalScroll } from "@/lib/horizontal-scroll";
 import { hasPhysicalVariant } from "@/lib/product-variants";
+import { getPdfLoadUrl } from "@/lib/pdf-worker";
 
 interface GalleryViewerProps {
   items: GalleryItem[];
@@ -271,11 +272,11 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
               >
                 <Document
                   key={`${item.fullUrl}:${pdfAttempt}`}
-                  file={item.fullUrl}
+                  file={getPdfLoadUrl(item.fullUrl)}
                   loading={null}
                   error={null}
                   onLoadSuccess={({ numPages }) => setPageCount(numPages)}
-                  onLoadError={() => setFailed(true)}
+                  onLoadError={(error) => { console.error("Failed to load PDF:", error); setFailed(true); }}
                 >
                   <Page
                     pageNumber={pageNumber}
@@ -294,9 +295,9 @@ export function GalleryViewer({ items, index, onIndexChange, onClose, showDetail
                       const { width, height } = page.getViewport({ scale: 1 });
                       setPageSize((current) => current?.width === width && current.height === height ? current : { width, height });
                     }}
-                    onLoadError={() => setFailed(true)}
+                    onLoadError={(error) => { console.error("Failed to load PDF page:", error); setFailed(true); }}
                     onRenderSuccess={() => setLoaded(true)}
-                    onRenderError={() => setFailed(true)}
+                    onRenderError={(error) => { console.error("Failed to render PDF page:", error); setFailed(true); }}
                   />
                 </Document>
               </div>

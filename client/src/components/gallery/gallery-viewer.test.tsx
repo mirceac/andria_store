@@ -7,11 +7,11 @@ vi.mock("@/components/pdf-thumbnail", () => ({ PDFThumbnail: () => null }));
 
 vi.mock("react-pdf", () => ({
   Document: ({ file, onLoadSuccess, onLoadError, children }: {
-    file: string; onLoadSuccess: (pdf: { numPages: number }) => void; onLoadError: () => void; children: ReactNode;
+    file: string; onLoadSuccess: (pdf: { numPages: number }) => void; onLoadError: (error: Error) => void; children: ReactNode;
   }) => <div>
     <span data-testid="pdf-source">{file}</span>
     <button onClick={() => onLoadSuccess({ numPages: 3 })}>Load PDF</button>
-    <button onClick={onLoadError}>Fail PDF</button>
+    <button onClick={() => onLoadError(new Error("PDF load failed"))}>Fail PDF</button>
     {children}
   </div>,
   Page: ({ pageNumber, onLoadSuccess, onRenderSuccess }: {
@@ -46,6 +46,7 @@ it("hides an already-open details panel when switching to local items", () => {
 });
 
 it("views PDFs in the gallery, navigates pages and media, and resets the document", () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
   const product = {
     id: 1, name: "Document", description: null, price: "0", stock: 0,
     category_id: null, user_id: 1, is_public: false, image_file: null, image_data: null,
@@ -82,6 +83,22 @@ it("views PDFs in the gallery, navigates pages and media, and resets the documen
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getByTestId("pdf-source")).not.toBe(failedDocument);
   expect(screen.getByTestId("pdf-source").textContent).toBe("blob:pdf");
+});
+
+it("loads external PDFs through the proxy while leaving same-origin PDFs direct", () => {
+  const product = { id: 1, name: "Document" } as GalleryItem["product"];
+  const externalUrl = "https://example.com/plan.pdf?token=a%2Bb&download=1";
+  const pdf: GalleryItem = { kind: "pdf", product, thumbUrl: externalUrl, fullUrl: externalUrl, isPrivate: true };
+  const props = { items: [pdf], index: 0, onIndexChange: vi.fn(), onClose: vi.fn() };
+  const view = render(<GalleryViewer {...props} />);
+  expect(screen.getByTestId("pdf-source").textContent).toBe(`/api/proxy/pdf?url=${encodeURIComponent(externalUrl)}`);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  fireEvent.click(screen.getByText("Fail PDF"));
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(screen.getByTestId("pdf-source").textContent).toBe(`/api/proxy/pdf?url=${encodeURIComponent(externalUrl)}`);
+  const localPdf = { ...pdf, fullUrl: "/api/products/1/pdf?v=123" };
+  view.rerender(<GalleryViewer {...props} items={[localPdf]} />);
+  expect(screen.getByTestId("pdf-source").textContent).toBe(localPdf.fullUrl);
 });
 
 it("keeps large filmstrips bounded while scrolling and selecting distant items", async () => {

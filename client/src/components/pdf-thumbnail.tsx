@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { Document, Page } from 'react-pdf';
 import { Loader2, FileText, RefreshCw, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { initPdfWorker } from "@/lib/pdf-worker";
+import { getPdfLoadUrl, initPdfWorker } from "@/lib/pdf-worker";
 import { useStorageCache } from "@/hooks/use-storage-cache";
 import { useNearViewport } from "@/hooks/use-near-viewport";
 
@@ -27,13 +27,7 @@ export function PDFThumbnail({
   // Check if this is an external URL (not from our domain)
   const isExternalUrl = useMemo(() => {
     if (!pdfUrl || pdfUrl.startsWith("blob:")) return false;
-    try {
-      const url = new URL(pdfUrl);
-      return url.hostname !== window.location.hostname;
-    } catch {
-      // If URL parsing fails, assume it's a relative URL (internal)
-      return false;
-    }
+    return getPdfLoadUrl(pdfUrl) !== pdfUrl;
   }, [pdfUrl]);
 
   // State management for both internal and external PDFs
@@ -50,8 +44,8 @@ export function PDFThumbnail({
     // For external URLs, use the PDF proxy (similar to how images work)
     if (isExternalUrl) {
       return retryCount > 0 
-        ? `/api/proxy/pdf?url=${encodeURIComponent(pdfUrl)}&retry=${retryCount}&t=${Date.now()}`
-        : `/api/proxy/pdf?url=${encodeURIComponent(pdfUrl)}&t=${Date.now()}`;
+        ? `${getPdfLoadUrl(pdfUrl)}&retry=${retryCount}&t=${Date.now()}`
+        : `${getPdfLoadUrl(pdfUrl)}&t=${Date.now()}`;
     }
     
     // For internal URLs, use them directly
